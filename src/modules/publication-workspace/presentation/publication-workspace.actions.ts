@@ -1,5 +1,7 @@
 "use server";
 
+import { unstable_rethrow } from "next/navigation";
+
 import { searchWorkspacePublications } from "../application/search-workspace-publications";
 import type {
   PublicationWorkspaceFamily,
@@ -25,28 +27,36 @@ export async function searchWorkspacePublicationsAction(
 export async function selectWorkspacePublicationAction(
   request: PublicationWorkspaceSelectionRequest,
 ): Promise<PublicationWorkspaceSelectionResult> {
-  const repository = createPublicationWorkspaceRepository();
-  if (request.familyId) {
-    const family = await repository.getFamily(request.familyId);
-    const requestedIds = request.itemIds ? new Set(request.itemIds) : null;
+  try {
+    const repository = createPublicationWorkspaceRepository();
+    if (request.familyId) {
+      const family = await repository.getFamily(request.familyId);
+      const requestedIds = request.itemIds ? new Set(request.itemIds) : null;
+      return {
+        status: "success",
+        selection: {
+          ...family,
+          children: family.children.filter(
+            (item) =>
+              !requestedIds || requestedIds.has(item.itemId),
+          ),
+        },
+      };
+    }
+    if (!request.itemId) return { status: "error" };
+  
+    const publication = await repository.getById(request.itemId);
     return {
       status: "success",
-      selection: {
-        ...family,
-        children: family.children.filter(
-          (item) =>
-            !requestedIds || requestedIds.has(item.itemId),
-        ),
-      },
+      selection: { type: "publication", publication },
     };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (typeof error === "object" && error !== null && "status" in error && error.status === 403) {
+      return { status: "error", message: "Mercado Libre rechazó el detalle por permisos (403). No se pudo verificar el acceso a esta publicación." };
+    }
+    return { status: "error" };
   }
-  if (!request.itemId) return { status: "error" };
-
-  const publication = await repository.getById(request.itemId);
-  return {
-    status: "success",
-    selection: { type: "publication", publication },
-  };
 }
 
 export async function updateWorkspaceTitleAction(
