@@ -107,6 +107,7 @@ describe("Publicación y promoción - paso 1 de desplegables", () => {
     });
     expect(negroPage.page.publications.map((publication) => publication.itemId))
       .toEqual(["MLA101", "MLA102"]);
+    expect(negroPage.page.publications.map(publication => publication.size)).toEqual(["S", "M"]);
     expect(negroPage.loadAllOnMount).toBe(true);
     expect(negroPage.directParticipation).toBe(true);
     expect(mocks.getPromotionOptions).not.toHaveBeenCalled();
