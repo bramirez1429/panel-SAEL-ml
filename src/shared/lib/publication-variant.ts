@@ -1,5 +1,5 @@
 import {
-  comparePublicationTitlesBySize,
+  compareResolvedPublicationSizes,
   publicationTitlePresentation,
 } from "./publication-size";
 
@@ -143,7 +143,7 @@ function comparePublicationsByPriceAndSize(
   const rightPrice = right.price ?? Number.MAX_SAFE_INTEGER;
 
   if (leftPrice !== rightPrice) return leftPrice - rightPrice;
-  return comparePublicationTitlesBySize(left.title, right.title);
+  return compareResolvedPublicationSizes(left, right);
 }
 
 function usefulVariantAttribute(

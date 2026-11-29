@@ -70,7 +70,7 @@ export type PublicationWorkspaceSearchResult =
       query: string;
       items: readonly PublicationWorkspaceSearchItem[];
     }>
-  | Readonly<{ status: "error" }>;
+  | Readonly<{ status: "error"; message?: string }>;
 
 export type PublicationWorkspaceSelectionRequest = Readonly<{
   itemId?: string;
@@ -80,4 +80,4 @@ export type PublicationWorkspaceSelectionRequest = Readonly<{
 
 export type PublicationWorkspaceSelectionResult =
   | Readonly<{ status: "success"; selection: PublicationWorkspaceSelection }>
-  | Readonly<{ status: "error" }>;
+  | Readonly<{ status: "error"; message?: string }>;

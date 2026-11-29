@@ -50,3 +50,19 @@ function sizeOrder(size: string | null): number {
     ? PUBLICATION_SIZE_ORDER.get(size) ?? Number.MAX_SAFE_INTEGER
     : Number.MAX_SAFE_INTEGER;
 }
+
+
+/** El atributo oficial tiene prioridad; los números de packs no son talles. */
+export function resolvePublicationSize(publication: Readonly<{
+  title: string;
+  attributes?: readonly Readonly<{ id: string; value: string | null }>[];
+}>): string | null {
+  const official = publication.attributes?.find(a => a.id.trim().toUpperCase() === "SIZE")?.value?.trim();
+  if (official) return official;
+  const explicit = /\b(?:TALLE|TALLA|SIZE)\s*[:#-]?\s*(4XL|3XL|2XL|XXXL|XXL|XL|XS|S|M|L|14|12|10|8|6)(?=\s|$|[,.;])/iu.exec(publication.title);
+  return explicit?.[1]?.toUpperCase() ?? null;
+}
+
+export function compareResolvedPublicationSizes(left: Parameters<typeof resolvePublicationSize>[0], right: Parameters<typeof resolvePublicationSize>[0]): number {
+  return sizeOrder(resolvePublicationSize(left)?.toUpperCase() ?? null) - sizeOrder(resolvePublicationSize(right)?.toUpperCase() ?? null);
+}

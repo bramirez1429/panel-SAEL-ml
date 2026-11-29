@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 import type { UpdatePublicationInput } from "@/modules/publications/application/update-publication.command";
 import type { PublicationEditStatus, PublicationEditTarget } from "@/modules/publications/domain/publication-edit.repository";
 import { generatePublicationSku } from "@/shared/lib/publication-sku";
-import { publicationTitlePresentation } from "@/shared/lib/publication-size";
+import { publicationTitlePresentation, resolvePublicationSize } from "@/shared/lib/publication-size";
 import { PublicationSizeTag } from "@/shared/ui/publication-size-tag";
 
 import type {
@@ -80,7 +80,7 @@ export function PublicationWorkspaceEditor({ publication, onChanged, onSave, onS
   const [statusSaving, setStatusSaving] = useState(false);
   const [tiendanubeState, setTiendanubeState] = useState<TiendanubeProductState>(getTiendanubeProductByMlAction ? { status: "loading" } : { status: "unavailable" });
   const target = editTarget(publication);
-  const titlePresentation = publicationTitlePresentation(publication.title);
+  const resolvedSize = resolvePublicationSize(publication);
 
   useEffect(() => {
     let active = true;
@@ -201,7 +201,11 @@ export function PublicationWorkspaceEditor({ publication, onChanged, onSave, onS
   }
 
   function generateSku() {
-    const generatedSku = generatePublicationSku(publication);
+    if (publication.model === "VARIANT_PRICING" && !resolvedSize) {
+      messageApi.warning("No se pudo verificar el talle de esta variante. Revisá sus atributos antes de generar el SKU.");
+      return;
+    }
+    const generatedSku = generatePublicationSku({ ...publication, size: resolvedSize });
     if (!generatedSku) {
       messageApi.warning("No pudimos generar un SKU con este tÃ­tulo.");
       return;
@@ -233,7 +237,6 @@ export function PublicationWorkspaceEditor({ publication, onChanged, onSave, onS
           <EditableWorkspaceTitle
             initialTitle={publication.title}
             onSave={onTitleSave}
-            showSize
             target={titleTarget}
           />
           <Space size="small" wrap>
@@ -259,9 +262,9 @@ export function PublicationWorkspaceEditor({ publication, onChanged, onSave, onS
               }}
             />
           </Space>
-          {titlePresentation.size ? (
+          {resolvedSize ? (
             <div>
-              <PublicationSizeTag size={titlePresentation.size} />
+              <PublicationSizeTag size={resolvedSize} />
             </div>
           ) : null}
         </div>

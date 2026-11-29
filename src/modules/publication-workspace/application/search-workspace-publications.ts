@@ -24,7 +24,10 @@ export async function searchWorkspacePublications(
       query: criteria.value,
       limit,
     });
-  } catch {
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "status" in error && error.status === 403) {
+      return { status: "error", message: "Mercado Libre rechazó la consulta por permisos (403). Verificá que la publicación pertenezca a la cuenta conectada." };
+    }
     return { status: "error" };
   }
   return {

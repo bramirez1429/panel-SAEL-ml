@@ -81,6 +81,7 @@ export function PublicationPromotionWorkspace({
   const [visualOrder, setVisualOrder] = useState<PublicationVisualOrder>({});
   const [matches, setMatches] = useState<readonly PublicationWorkspaceSearchItem[]>([]);
   const [viewState, setViewState] = useState<ViewState>("initial");
+  const [lookupError, setLookupError] = useState<string | undefined>();
   const criteria = parsePublicationSearch(query);
   const isLanding = viewState === "initial";
 
@@ -126,12 +127,13 @@ export function PublicationPromotionWorkspace({
     if (!criteria) return;
 
     setViewState("searching");
+    setLookupError(undefined);
     setSelection(null);
     setMatches([]);
 
     try {
       const result = await onSearch(criteria.value);
-      if (result.status === "error") return setViewState("error");
+      if (result.status === "error") { setLookupError(result.message); setViewState("error"); return; }
       if (result.items.length === 0) {
         setViewState("empty");
         return;
@@ -178,10 +180,11 @@ export function PublicationPromotionWorkspace({
 
   async function loadSelection(request: PublicationWorkspaceSelectionRequest) {
     selectionRequestRef.current = request;
+    setLookupError(undefined);
     setViewState("searching");
     try {
       const result = await onSelect(request);
-      if (result.status === "error") return setViewState("error");
+      if (result.status === "error") { setLookupError(result.message); setViewState("error"); return; }
       setVisualOrder(createPublicationVisualOrder(selectionPublications(result.selection)));
       setSelection(result.selection);
       setMatches([]);
@@ -319,7 +322,7 @@ export function PublicationPromotionWorkspace({
       {viewState === "initial" && <WorkspaceMessage state="initial">Buscá una publicación para comenzar.</WorkspaceMessage>}
       {viewState === "searching" && <WorkspaceMessage state="searching">Consultando publicación...</WorkspaceMessage>}
       {viewState === "empty" && <WorkspaceMessage state="empty">No encontramos publicaciones.</WorkspaceMessage>}
-      {viewState === "error" && <WorkspaceMessage state="error">No pudimos consultar la publicación.</WorkspaceMessage>}
+      {viewState === "error" && <WorkspaceMessage state="error" errorDetail={lookupError}>No pudimos consultar la publicación.</WorkspaceMessage>}
       {viewState === "results" && <PublicationMatches items={matches} onSelect={(item) => loadSelection({ itemId: item.itemId })} />}
 
     </main>
@@ -336,7 +339,8 @@ function searchTypeLabel(type: "FAMILY" | "MLA" | "MLAU" | "TITLE"): string {
 function WorkspaceMessage({
   children,
   state,
-}: React.PropsWithChildren<{ state: "initial" | "searching" | "empty" | "error" }>) {
+  errorDetail,
+}: React.PropsWithChildren<{ state: "initial" | "searching" | "empty" | "error"; errorDetail?: string }>) {
   return (
     <section className={styles.statePanel} aria-live="polite" aria-busy={state === "searching"}>
       <span className={styles.stateIcon} aria-hidden="true">
@@ -355,7 +359,7 @@ function WorkspaceMessage({
       ) : null}
       {state === "error" ? (
         <Typography.Text className={styles.stateHelp}>
-          No se pudo completar la consulta. Volvé a intentar.
+          {errorDetail ?? "No se pudo completar la consulta. Volvé a intentar."}
         </Typography.Text>
       ) : null}
     </section>
