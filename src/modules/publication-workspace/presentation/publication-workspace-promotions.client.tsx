@@ -2,6 +2,7 @@
 
 import { Button, Checkbox, Image, Space, Spin, Typography } from "antd";
 import { useId, useMemo, useState } from "react";
+import { resolvePublicationSize } from "@/shared/lib/publication-size";
 
 import {
   applyPublicationVisualOrder,
@@ -355,6 +356,7 @@ function toPromotionRow(
     itemId: publication.itemId,
     familyId: null,
     title: publication.title,
+    size: resolvePublicationSize(publication),
     thumbnail: publication.imageUrl ?? publication.thumbnailUrl,
     sku: publication.sku,
     stock: publication.stock,

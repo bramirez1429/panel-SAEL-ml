@@ -2,7 +2,7 @@
 
 import { Image, Space, Tag, Typography } from "antd";
 
-import { publicationTitlePresentation } from "@/shared/lib/publication-size";
+import { resolvePublicationSize } from "@/shared/lib/publication-size";
 import { PublicationSizeTag } from "@/shared/ui/publication-size-tag";
 
 import type { PromotionRow } from "../domain/promotion.model";
@@ -22,7 +22,7 @@ export function PublicationCell({
 }: Readonly<{
   publication: PromotionRow;
 }>) {
-  const titlePresentation = publicationTitlePresentation(publication.title);
+  const size = publication.size === undefined ? resolvePublicationSize(publication) : publication.size;
 
   return (
     <Space align="start" size={12}>
@@ -42,12 +42,12 @@ export function PublicationCell({
 
       <div style={{ lineHeight: 1.45 }}>
         <Typography.Text strong>
-          {titlePresentation.title}
+          {publication.title}
         </Typography.Text>
 
-        {titlePresentation.size ? (
+        {size ? (
           <div>
-            <PublicationSizeTag size={titlePresentation.size} />
+            <PublicationSizeTag size={size} />
           </div>
         ) : null}
 

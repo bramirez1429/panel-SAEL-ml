@@ -25,6 +25,7 @@ export type PromotionRow = Readonly<{
   itemId: string;
   familyId: string | null;
   title: string;
+  size?: string | null;
   thumbnail: string | null;
   sku: string | null;
   stock: number | null;
