@@ -19,7 +19,26 @@ import {
   FinalPriceCell,
   NetCell,
   PromotionContent,
+  PublicationCell,
 } from "./promotions-table-cells";
+
+describe("talle en promociones", () => {
+  const publication = {
+    itemId: "MLA123", familyId: "123", title: "Remera Nena Pack 6 Pack 10 3 Unidades",
+    thumbnail: null, sku: "RN-P3-RLB-10", stock: 4, freeShipping: null, installmentLabel: null,
+    price: 47990, currentPromotion: null, hasActivePromotion: false,
+  };
+  it("muestra el talle resuelto y conserva el título completo", () => {
+    render(<PublicationCell publication={{ ...publication, size: "10" }} />);
+    expect(screen.getByText(publication.title)).toBeInTheDocument();
+    expect(screen.getByText("Talle 10")).toBeInTheDocument();
+    expect(screen.queryByText("Talle 6")).not.toBeInTheDocument();
+  });
+  it("no inventa un talle si falta SIZE y el título contiene packs", () => {
+    render(<PublicationCell publication={{ ...publication, size: null }} />);
+    expect(screen.queryByText(/^Talle /)).not.toBeInTheDocument();
+  });
+});
 
 describe(
   "promotions-table-cells",
