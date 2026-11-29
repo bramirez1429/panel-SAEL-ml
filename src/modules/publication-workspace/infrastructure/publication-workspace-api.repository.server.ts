@@ -129,6 +129,7 @@ export class PublicationWorkspaceApiRepository
       promotionDiscountPercent: publication.friendly.pricing.discountPercent,
       installmentLabel: publication.installmentLabel ?? null,
       legacyVariations,
+      attributes: publication.attributes.map(attribute => ({ id: attribute.id, name: attribute.name ?? null, value: attribute.value_name ?? null })),
     };
   }
 
