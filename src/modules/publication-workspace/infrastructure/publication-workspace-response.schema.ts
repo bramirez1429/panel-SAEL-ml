@@ -83,6 +83,7 @@ export const publicationWorkspaceDetailResponseSchema = z.object({
   thumbnail: z.string().nullable(),
   pictures: z.array(pictureSchema),
   variations: z.array(z.unknown()).default([]),
+  attributes: z.array(attributeSchema).default([]),
 });
 
 export const publicationWorkspaceFamilyResponseSchema = z.object({
