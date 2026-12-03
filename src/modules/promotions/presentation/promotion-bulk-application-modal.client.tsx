@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Modal } from "antd";
+import { Alert, Button, Modal } from "antd";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
@@ -57,7 +57,10 @@ export function PromotionBulkApplicationModal({ selections, onClose, onCompleted
       price !== null && campaignPriceApplied[campaignKey] !== true
     ),
   );
-  const canConfirm = pendingSelections.length > 0 && !hasUnappliedCampaignPrice;
+  const itemCounts = new Map<string, number>();
+  for (const selection of pendingSelections) itemCounts.set(selection.itemId, (itemCounts.get(selection.itemId) ?? 0) + 1);
+  const conflictingItems = [...itemCounts].filter(([, count]) => count > 1).map(([itemId]) => itemId);
+  const canConfirm = pendingSelections.length > 0 && !hasUnappliedCampaignPrice && conflictingItems.length === 0;
   const processed = executions.filter((execution) => (
     execution.status === "success" || execution.status === "error"
   )).length;
@@ -160,14 +163,12 @@ export function PromotionBulkApplicationModal({ selections, onClose, onCompleted
       const successfulKeys = completed
         .filter((execution) => execution.status === "success")
         .map((execution) => execution.selection.key);
-      const successfulItemIds = completed
-        .filter((execution) => execution.status === "success")
-        .map((execution) => execution.selection.itemId);
+      const attemptedItemIds = completed.map((execution) => execution.selection.itemId);
 
       removeSelections(successfulKeys);
-      invalidateOptions([...new Set(successfulItemIds)]);
+      invalidateOptions([...new Set(attemptedItemIds)]);
       try {
-        if (successfulItemIds.length > 0) await onCompleted?.();
+        if (attemptedItemIds.length > 0) await onCompleted?.();
       } catch {}
       try {
         router.refresh();
@@ -196,9 +197,10 @@ export function PromotionBulkApplicationModal({ selections, onClose, onCompleted
           : (
             canConfirm
               ? <Button type="primary" onClick={() => void start()}>Confirmar {pendingSelections.length} promociones</Button>
-              : <span>No hay cambios pendientes para guardar</span>
+              : <span>{conflictingItems.length ? "Elegí una sola campaña por publicación" : "No hay cambios pendientes para guardar"}</span>
           )}
     >
+      {!finished && !running && conflictingItems.length > 0 ? <Alert showIcon type="warning" title="Hay publicaciones con más de una campaña seleccionada" description={"Cerrá esta ventana y dejá una sola campaña por MLA. El panel reemplaza promociones activas. Publicaciones: " + conflictingItems.join(", ")} style={{ marginBottom: 12 }} /> : null}
       {finished ? (
         <PromotionFinalSummary successes={successes} failures={failures} />
       ) : running ? (
