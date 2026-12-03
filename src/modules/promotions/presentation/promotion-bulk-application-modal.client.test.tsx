@@ -47,6 +47,19 @@ describe("aplicación masiva secuencial", () => {
     expect(screen.getAllByRole("dialog")).toEqual([modal]);
   });
 
+  it("bloquea dos campañas de una misma publicación sin ejecutar escrituras", async () => {
+    const user = userEvent.setup();
+    select(
+      selection("MLA1", option({ id: "CAMPAIGN-A", name: "Campaña A" })),
+      selection("MLA1", option({ id: "CAMPAIGN-B", name: "Campaña B" })),
+    );
+    render(<PromotionSelectionSummary />);
+    await openPricing(user);
+    expect(screen.getByText("Hay publicaciones con más de una campaña seleccionada")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Confirmar .* promociones/ })).not.toBeInTheDocument();
+    expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
   it("dos campañas muestran dos inputs de campaña", async () => {
     const user = userEvent.setup();
     select(
