@@ -20,6 +20,8 @@ const money = z.number().min(0).max(999999999);
 export const orderInputSchema = z.object({
   customer_name: z.string().trim().min(1).max(150).transform(formatCustomerName),
   phone: z.string().max(40),
+  customer_document: z.string().trim().max(40).default(""),
+  customer_email: z.string().trim().max(254).refine(value => value === "" || z.email().safeParse(value).success, "Ingresá un email válido.").default(""),
   purchase_type: z.enum(["PRENDA", "PACK", "MIXTO"]),
   detail: z.string().max(2000),
   subtotal: money,
@@ -42,7 +44,7 @@ export const orderSchema = orderInputSchema.extend({
 export type OrderInput = z.infer<typeof orderInputSchema>;
 export type LiveOrder = z.infer<typeof orderSchema>;
 export const emptyOrder: OrderInput = {
-  customer_name: "", phone: "", purchase_type: "PRENDA", detail: "", subtotal: 0,
+  customer_name: "", phone: "", customer_document: "", customer_email: "", purchase_type: "PRENDA", detail: "", subtotal: 0,
   shipping_method: "PENDING", shipping_amount: 0, address: "", neighborhood: "", reference: "", locality: "",
   province: "", postal_code: "", payment_status: "PENDING",
 };

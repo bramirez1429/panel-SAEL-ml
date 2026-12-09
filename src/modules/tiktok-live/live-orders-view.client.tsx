@@ -66,7 +66,7 @@ export function LiveOrdersView() {
     try { downloadLabel(order); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo generar la etiqueta."); }
   }
-  function textColumn(title: string, field: "customer_name" | "phone" | "detail" | "address" | "neighborhood" | "reference" | "locality" | "province" | "postal_code", width: number, maxLength: number): TableColumnsType<Row>[number] {
+  function textColumn(title: string, field: "customer_name" | "phone" | "customer_document" | "customer_email" | "detail" | "address" | "neighborhood" | "reference" | "locality" | "province" | "postal_code", width: number, maxLength: number): TableColumnsType<Row>[number] {
     return { title, key: field, width, render: (_, row) => <Input aria-label={title} value={row[field]} maxLength={maxLength} disabled={saving === row.key} onChange={event => edit(row.key, { [field]: event.target.value })} /> };
   }
   function moneyColumn(title: string, field: "subtotal" | "shipping_amount"): TableColumnsType<Row>[number] {
@@ -76,6 +76,8 @@ export function LiveOrdersView() {
     { title: "N.º", key: "number", width: 95, fixed: "start", render: (_, row) => row.saved ? numberLabel(row.saved.id) : <Tag>Nuevo</Tag> },
     textColumn("Clienta", "customer_name", 180, 150),
     textColumn("WhatsApp", "phone", 165, 40),
+    textColumn("DNI (opcional)", "customer_document", 150, 40),
+    textColumn("Email (opcional)", "customer_email", 230, 254),
     { title: "Tipo de compra", key: "purchase", width: 145, render: (_, row) => <Select aria-label="Tipo de compra" style={{ width: "100%" }} value={row.purchase_type} options={purchaseOptions} disabled={saving === row.key} onChange={value => edit(row.key, { purchase_type: value })} /> },
     { title: "Detalle del pack o prenda", key: "detail", width: 270, render: (_, row) => <Input.TextArea aria-label="Detalle del pack o prenda" autoSize={{ minRows: 1, maxRows: 4 }} maxLength={2000} value={row.detail} disabled={saving === row.key} onChange={event => edit(row.key, { detail: event.target.value })} /> },
     moneyColumn("Subtotal", "subtotal"),
@@ -111,6 +113,6 @@ export function LiveOrdersView() {
     </Space>
     {error && <Alert type="error" showIcon message={error} closable onClose={() => setError("")} />}
     <Typography.Text type="secondary">Seleccioná el correo y la modalidad: el monto se completa automáticamente y podés editarlo. Imprimir etiqueta guarda el pedido si hace falta y descarga el PDF listo para impresión. La etiqueta propia no reemplaza la guía oficial del correo.</Typography.Text>
-    <Table<Row> rowKey="key" columns={columns} dataSource={rows} loading={loading} scroll={{ x: 2890 }} pagination={false} size="small" bordered footer={() => <Button type="dashed" block icon={<PlusOutlined />} disabled={loading} onClick={add}>Agregar pedido</Button>} />
+    <Table<Row> rowKey="key" columns={columns} dataSource={rows} loading={loading} scroll={{ x: 3270 }} pagination={false} size="small" bordered footer={() => <Button type="dashed" block icon={<PlusOutlined />} disabled={loading} onClick={add}>Agregar pedido</Button>} />
   </Space>;
 }

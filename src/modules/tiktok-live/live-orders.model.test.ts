@@ -32,3 +32,18 @@ describe("TikTok Live label data", () => {
     expect(numberLabel(101)).toBe("00101");
   });
 });
+
+describe("TikTok Live optional customer contact", () => {
+  it("allows omitted or empty DNI and email", () => {
+    const { customer_document: _document, customer_email: _email, ...input } = emptyOrder;
+    const order = orderInputSchema.parse({ ...input, customer_name: "Clienta" });
+    expect(order.customer_document).toBe("");
+    expect(order.customer_email).toBe("");
+  });
+  it("preserves optional contact fields and validates nonempty email", () => {
+    const input = { ...emptyOrder, customer_name: "Clienta", customer_document: "00123456", customer_email: "cliente@example.com" };
+    expect(orderInputSchema.parse(input).customer_document).toBe("00123456");
+    expect(orderInputSchema.parse(input).customer_email).toBe("cliente@example.com");
+    expect(orderInputSchema.safeParse({ ...input, customer_email: "invalido" }).success).toBe(false);
+  });
+});
