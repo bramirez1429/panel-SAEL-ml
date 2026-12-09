@@ -16,3 +16,11 @@
 .priceButton:focus-visible { outline: 2px solid #43898b; outline-offset: -2px; }
 .priceButton:disabled { cursor: default; }
 .tariff .priceCell :global(.ant-input-number) { margin: 0; border-radius: 0; }
+
+.tariff :global(.ant-table.ant-table-bordered),
+.tariff :global(.ant-table.ant-table-bordered > .ant-table-container),
+.tariff :global(.ant-table-content),
+.tariff :global(.ant-table-container table),
+.tariff :global(.ant-table-container table > thead > tr:first-child > *:first-child),
+.tariff :global(.ant-table-container table > thead > tr:first-child > *:last-child) { border-top-left-radius: 0 !important; border-top-right-radius: 0 !important; }
+.tariff :global(.ant-table-bordered > .ant-table-container table > thead > tr:first-child > th) { border-top: 0 !important; }

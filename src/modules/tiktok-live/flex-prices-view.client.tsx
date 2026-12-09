@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Alert, InputNumber, Space, Table, Typography } from "antd";
+import { Alert, ConfigProvider, InputNumber, Space, Table, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 import { loadFlexPrices, saveFlexPrice } from "@/app/(dashboard)/tiktok-live/actions";
 import { currency } from "./live-orders.model";
@@ -97,10 +97,12 @@ export function FlexPricesView() {
     <Typography.Title level={2}>Precio de envíos</Typography.Title>
     {error && <Alert type="error" showIcon message={error} />}
     {canEdit && <Typography.Text type="secondary">Hacé clic en un precio para editarlo. Enter o clic fuera guarda; Escape cancela.</Typography.Text>}
-    {!loading && !canEdit && !error && <Typography.Text type="secondary">Solo lectura</Typography.Text>}
+    {!loading && !canEdit && !error && <Typography.Text type="secondary">Solo lectura · Tu cuenta aún no tiene permiso de edición del tarifario.</Typography.Text>}
     <div className={styles.tariff}>
       <div className={styles.heading}>ENVÍOS FLEX</div>
-      <Table<FlexPrice> rowKey="position" columns={columns} dataSource={rows} loading={loading} rowClassName={row => zoneClasses[row.zone]} bordered size="small" pagination={false} scroll={{ x: 620 }} />
+      <ConfigProvider theme={{ components: { Table: { headerBorderRadius: 0 } } }}>
+        <Table<FlexPrice> rowKey="position" columns={columns} dataSource={rows} loading={loading} rowClassName={row => zoneClasses[row.zone]} bordered size="small" pagination={false} scroll={{ x: 620 }} />
+      </ConfigProvider>
       <div className={styles.footnote}>LOS VALORES NO INCLUYEN IVA</div>
       <div className={styles.footnote}>SE COBRA POR ETIQUETA / BULTO</div>
     </div>
