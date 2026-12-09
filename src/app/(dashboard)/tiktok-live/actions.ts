@@ -2,13 +2,31 @@
 
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
+import { headers } from "next/headers";
+import { getApiConfig } from "@/shared/api/api-config";
 import { createAuthenticatedHttpClient } from "@/shared/api/authenticated-http-client.server";
 import { HttpClient } from "@/shared/api/http-client.server";
 import { orderInputSchema, orderSchema, type LiveOrder } from "@/modules/tiktok-live/live-orders.model";
 
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
 const path = "/tiktok-live/orders";
-const client = () => createAuthenticatedHttpClient(new HttpClient());
+const previewOrigin = "https://panel-ml-git-tiktok-live-bramirez14s-projects.vercel.app";
+
+function client() {
+  if (process.env.VERCEL_ENV !== "preview" || process.env.VERCEL_GIT_COMMIT_REF !== "tiktok-live") {
+    return createAuthenticatedHttpClient(new HttpClient());
+  }
+  const previewFetch: typeof fetch = async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.origin !== previewOrigin) throw new Error("Origen de TikTok Live inválido.");
+    const token = (await headers()).get("x-vercel-oidc-token");
+    if (!token) throw new Error("Identidad de Vercel no disponible.");
+    const outgoing = new Headers(init?.headers);
+    outgoing.set("x-vercel-trusted-oidc-idp-token", token);
+    return fetch(input, { ...init, headers: outgoing, redirect: "error" });
+  };
+  return createAuthenticatedHttpClient(new HttpClient({ ...getApiConfig(), baseUrl: previewOrigin }, previewFetch));
+}
 
 export async function loadLiveOrders(): Promise<Result<LiveOrder[]>> {
   try {
