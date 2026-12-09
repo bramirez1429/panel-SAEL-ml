@@ -78,17 +78,19 @@ export function buildLabelPdf(order: LiveOrder): Uint8Array<ArrayBuffer> {
   const maxWidth = 77.8;
   type Segment = { text: string; bold: boolean; x: number };
   function wrapField(field: typeof fields[number], size: number): Segment[][] {
-    const lines: Segment[][] = [[]];
+    let currentLine: Segment[] = [];
+    const lines: Segment[][] = [currentLine];
+    const newLine = () => { currentLine = []; lines.push(currentLine); x = 0; };
     let x = 0;
     const append = (value: string, bold: boolean) => {
       for (const word of value.match(/\S+\s*|\s+/g) ?? []) {
-        if (x && x + measure(word, size, bold) > maxWidth) { lines.push([]); x = 0; }
+        if (x && x + measure(word, size, bold) > maxWidth) { newLine(); }
         const chunks = measure(word, size, bold) > maxWidth ? Array.from(word) : [word];
         for (const chunk of chunks) {
-          if (x && x + measure(chunk, size, bold) > maxWidth) { lines.push([]); x = 0; }
+          if (x && x + measure(chunk, size, bold) > maxWidth) { newLine(); }
           const value = x ? chunk : chunk.trimStart();
           if (!value) continue;
-          lines[lines.length - 1].push({ text: value, bold, x });
+          currentLine.push({ text: value, bold, x });
           x += measure(value, size, bold);
         }
       }
@@ -97,7 +99,7 @@ export function buildLabelPdf(order: LiveOrder): Uint8Array<ArrayBuffer> {
     append(field.value, Boolean(field.bold));
     return lines;
   }
-  let layout: { lines: Segment[][]; size: number; height: number }[] = [];
+  let layout: { icon: IconName; lines: Segment[][]; size: number; height: number }[] = [];
   let gap = 3.5;
   for (let step = 0; step <= 6; step++) {
     const factor = 1 - step * 0.075;
@@ -105,14 +107,14 @@ export function buildLabelPdf(order: LiveOrder): Uint8Array<ArrayBuffer> {
     layout = fields.map((field, index) => {
       const size = (index === 0 ? 6.5 : 4.3) * factor;
       const lines = wrapField(field, size);
-      return { lines, size, height: Math.max(6.6, lines.length * (size + 0.7)) };
+      return { icon: field.icon, lines, size, height: Math.max(6.6, lines.length * (size + 0.7)) };
     });
     if (layout.reduce((sum, entry) => sum + entry.height, 0) + gap * 5 <= 60) break;
   }
   if (layout.reduce((sum, entry) => sum + entry.height, 0) + gap * 5 > 60) throw new Error("Los datos son demasiado largos para una etiqueta. Acortá la dirección o referencia.");
   let y = 49.5;
   layout.forEach((entry, index) => {
-    icon(fields[index].icon, 7.2, y + 0.4);
+    icon(entry.icon, 7.2, y + 0.4);
     entry.lines.forEach((segments, lineIndex) => {
       for (const segment of segments) text(segment.text, left + segment.x, y + entry.size + lineIndex * (entry.size + 0.7), entry.size, segment.bold);
     });
