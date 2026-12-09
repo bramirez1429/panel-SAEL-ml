@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carrierFor, emptyOrder, labelProblem, modalityOptions, shippingPatch, total } from "./live-orders.model";
+import { carrierFor, emptyOrder, formatCustomerName, labelProblem, modalityOptions, numberLabel, orderInputSchema, shippingPatch, total } from "./live-orders.model";
 
 describe("TikTok Live shipping", () => {
   it("separates carriers and delivery options without changing persisted codes", () => {
@@ -18,5 +18,17 @@ describe("TikTok Live shipping", () => {
     expect(labelProblem(order)).not.toBeNull();
     expect(labelProblem({ ...order, address: "Calle 123" })).toBeNull();
     expect(labelProblem({ ...order, address: "Calle 123", payment_status: "CANCELLED" })).not.toBeNull();
+  });
+});
+
+describe("TikTok Live label data", () => {
+  it("formats recipient names and retains delivery details", () => {
+    const order = orderInputSchema.parse({ ...emptyOrder, customer_name: "  teresa NORMANDIA ", neighborhood: "Caballito", reference: "Portería" });
+    expect(order.customer_name).toBe("Teresa Normandia");
+    expect(order.neighborhood).toBe("Caballito");
+    expect(order.reference).toBe("Portería");
+    expect(formatCustomerName("maría josé")).toBe("María José");
+    expect(numberLabel(100)).toBe("00100");
+    expect(numberLabel(101)).toBe("00101");
   });
 });

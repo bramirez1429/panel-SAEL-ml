@@ -12,9 +12,13 @@ export const shippingOptions = [
   { value: "PICKUP", label: "Retiro sin cargo", amount: 0 },
 ] as const;
 
+export function formatCustomerName(value: string): string {
+  return value.trim().toLocaleLowerCase("es-AR").replace(/(^|[\s'-])\p{L}/gu, match => match.toLocaleUpperCase("es-AR"));
+}
+
 const money = z.number().min(0).max(999999999);
 export const orderInputSchema = z.object({
-  customer_name: z.string().trim().min(1).max(150),
+  customer_name: z.string().trim().min(1).max(150).transform(formatCustomerName),
   phone: z.string().max(40),
   purchase_type: z.enum(["PRENDA", "PACK", "MIXTO"]),
   detail: z.string().max(2000),
@@ -22,6 +26,8 @@ export const orderInputSchema = z.object({
   shipping_method: z.enum(["PENDING", "CABA", "GBA1", "GBA2", "CA_BRANCH", "CA_HOME", "ANDREANI_BRANCH", "ANDREANI_HOME", "PICKUP"]),
   shipping_amount: money,
   address: z.string().max(300),
+  neighborhood: z.string().max(120).default(""),
+  reference: z.string().max(300).default(""),
   locality: z.string().max(120),
   province: z.string().max(120),
   postal_code: z.string().max(20),
@@ -37,7 +43,7 @@ export type OrderInput = z.infer<typeof orderInputSchema>;
 export type LiveOrder = z.infer<typeof orderSchema>;
 export const emptyOrder: OrderInput = {
   customer_name: "", phone: "", purchase_type: "PRENDA", detail: "", subtotal: 0,
-  shipping_method: "PENDING", shipping_amount: 0, address: "", locality: "",
+  shipping_method: "PENDING", shipping_amount: 0, address: "", neighborhood: "", reference: "", locality: "",
   province: "", postal_code: "", payment_status: "PENDING",
 };
 export const total = (order: OrderInput) => Math.round((order.subtotal + order.shipping_amount) * 100) / 100;
