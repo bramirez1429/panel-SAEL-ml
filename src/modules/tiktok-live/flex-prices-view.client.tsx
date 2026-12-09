@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Alert, Button, InputNumber, Space, Table, Typography } from "antd";
+import { useEffect, useRef, useState } from "react";
+import { Alert, InputNumber, Space, Table, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 import { loadFlexPrices, saveFlexPrice } from "@/app/(dashboard)/tiktok-live/actions";
 import { currency } from "./live-orders.model";
@@ -20,7 +20,9 @@ export function FlexPricesView() {
   const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<number | null>(null);
-  const [drafts, setDrafts] = useState<Record<number, number>>({});
+  const [editing, setEditing] = useState<{ position: number; amount: number | null } | null>(null);
+  const editSession = useRef<{ position: number; amount: number | null } | null>(null);
+  const savingRef = useRef(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -36,40 +38,65 @@ export function FlexPricesView() {
     return () => { active = false; };
   }, []);
 
-  async function save(row: FlexPrice) {
-    const amount = drafts[row.position];
-    if (!canEdit || amount === undefined || saving !== null) return;
+  function startEditing(row: FlexPrice) {
+    if (!canEdit || savingRef.current || editSession.current) return;
+    const session = { position: row.position, amount: row.amount };
+    editSession.current = session;
+    setEditing(session);
+    setError("");
+  }
+
+  function changeAmount(amount: number | null) {
+    if (!editSession.current) return;
+    const session = { ...editSession.current, amount };
+    editSession.current = session;
+    setEditing(session);
+  }
+
+  function cancelEditing() {
+    editSession.current = null;
+    setEditing(null);
+  }
+
+  async function finishEditing(row: FlexPrice) {
+    const session = editSession.current;
+    if (!session || session.position !== row.position) return;
+    cancelEditing();
+    const amount = session.amount;
+    if (!canEdit || savingRef.current || amount === row.amount) return;
+    if (amount === null || !Number.isFinite(amount) || amount < 0 || amount > 999999999) {
+      setError("Ingresá un precio válido.");
+      return;
+    }
+    savingRef.current = true;
     setSaving(row.position);
     setError("");
     try {
-      const result = await saveFlexPrice(row.position, amount, row.revision);
+      const result = await saveFlexPrice(row.position, Math.round(amount * 100) / 100, row.revision);
       if (!result.ok) { setError(result.message); return; }
       setRows(previous => previous.map(item => item.position === row.position ? result.data : item));
-      setDrafts(previous => {
-        const next = { ...previous };
-        delete next[row.position];
-        return next;
-      });
     } catch { setError("No se pudo guardar el precio."); }
-    finally { setSaving(null); }
+    finally { savingRef.current = false; setSaving(null); }
   }
 
   const columns: TableColumnsType<FlexPrice> = [
     { title: "CORDÓN", dataIndex: "zone", key: "zone", width: "25%", align: "center", filters: ["CABA", "ZONA 1", "ZONA 2", "ZONA 3"].map(zone => ({ text: zone, value: zone })), onFilter: (value, row) => row.zone === value },
     { title: "LOCALIDAD", dataIndex: "locality", key: "locality", align: "center" },
-    { title: "VALOR", key: "amount", width: canEdit ? 250 : "25%", align: "right", render: (_, row) => canEdit ? (
-      <Space>
-        <InputNumber aria-label={"Valor de " + row.locality} prefix="$" min={0} max={999999999} precision={2} style={{ width: 135 }} value={drafts[row.position] ?? row.amount} disabled={saving !== null} onChange={value => {
-          if (value !== null) setDrafts(previous => ({ ...previous, [row.position]: value }));
-        }} />
-        <Button size="small" disabled={saving !== null || drafts[row.position] === undefined || drafts[row.position] === row.amount} loading={saving === row.position} onClick={() => void save(row)}>Guardar</Button>
-      </Space>
-    ) : currency(row.amount) },
+    { title: "VALOR", key: "amount", width: "25%", align: "right", className: canEdit ? styles.priceCell : undefined, render: (_, row) => {
+      if (!canEdit) return currency(row.amount);
+      if (editing?.position === row.position) {
+        return <InputNumber<number> autoFocus aria-label={"Valor de " + row.locality} prefix="$" min={0} max={999999999} precision={2} controls={false} style={{ width: "100%" }} value={editing.amount} onChange={changeAmount} onBlur={() => void finishEditing(row)} onPressEnter={event => event.currentTarget.blur()} onKeyDown={event => {
+          if (event.key === "Escape") { event.preventDefault(); cancelEditing(); }
+        }} />;
+      }
+      return <button type="button" className={styles.priceButton} aria-label={"Editar precio de " + row.locality} disabled={saving !== null} onClick={() => startEditing(row)}>{saving === row.position ? "Guardando…" : currency(row.amount)}</button>;
+    } },
   ];
 
   return <Space direction="vertical" size="middle" style={{ width: "100%", maxWidth: 980 }}>
     <Typography.Title level={2}>Precio de envíos</Typography.Title>
     {error && <Alert type="error" showIcon message={error} />}
+    {canEdit && <Typography.Text type="secondary">Hacé clic en un precio para editarlo. Enter o clic fuera guarda; Escape cancela.</Typography.Text>}
     {!loading && !canEdit && !error && <Typography.Text type="secondary">Solo lectura</Typography.Text>}
     <div className={styles.tariff}>
       <div className={styles.heading}>ENVÍOS FLEX</div>

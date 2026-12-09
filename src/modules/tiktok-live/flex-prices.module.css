@@ -7,3 +7,12 @@
 .tariff .zone2 > td { background: #eee0da !important; }
 .tariff .zone3 > td { background: #e1e8e1 !important; }
 .footnote { text-align: center; font-weight: 700; font-size: 11px; padding: 4px; border-top: 1px solid #9a9797; }
+
+.tariff :global(.ant-table-bordered > .ant-table-container) { border-top: 0 !important; }
+.tariff :global(.ant-table-thead > tr > th) { border-top: 0 !important; border-radius: 0 !important; }
+.tariff .priceCell { padding: 0 !important; }
+.priceButton { display: block; width: 100%; min-height: 32px; border: 0; background: transparent; padding: 5px 8px; font: inherit; color: inherit; text-align: right; cursor: pointer; }
+.priceButton:enabled:hover { background: rgba(0,0,0,.06); }
+.priceButton:focus-visible { outline: 2px solid #43898b; outline-offset: -2px; }
+.priceButton:disabled { cursor: default; }
+.tariff .priceCell :global(.ant-input-number) { margin: 0; border-radius: 0; }
