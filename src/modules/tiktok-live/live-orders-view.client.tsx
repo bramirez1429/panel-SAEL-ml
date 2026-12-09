@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Alert, Button, Card, Input, InputNumber, Select, Space, Statistic, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Input, InputNumber, Select, Space, Statistic, Table, Tabs, Tag, Typography } from "antd";
 import type { TableColumnsType } from "antd";
 import { PrinterOutlined, PlusOutlined, SaveOutlined } from "@ant-design/icons";
 import { loadLiveOrders, saveLiveOrder } from "@/app/(dashboard)/tiktok-live/actions";
-import { carrierFor, carriers, currency, emptyOrder, labelProblem, modalityOptions, numberLabel, shippingPatch, total, type LiveOrder, type OrderInput, type ShippingMethod } from "./live-orders.model";
+import { carrierFor, carriers, currency, emptyOrder, groupLiveOrders, labelProblem, modalityOptions, numberLabel, shippingPatch, total, type LiveOrder, type OrderInput, type ShippingMethod } from "./live-orders.model";
 import { downloadLabel } from "./live-label.client";
 
 type Row = OrderInput & { key: string; saved?: LiveOrder; dirty: boolean };
@@ -17,8 +17,18 @@ const paymentOptions = [
   { value: "PENDING", label: "Pendiente" }, { value: "PAID", label: "Pagado" }, { value: "CANCELLED", label: "Cancelado" },
 ];
 
+const shippingStatusOptions = [
+  { value: "PENDING", label: "Pendiente" },
+  { value: "CANCELLED", label: "Cancelado" },
+  { value: "DELIVERED", label: "Entregado" },
+] satisfies { value: OrderInput["shipping_status"]; label: string }[];
+const shippingStatusColors: Record<OrderInput["shipping_status"], string> = {
+  PENDING: "gold", CANCELLED: "red", DELIVERED: "green",
+};
+
 export function LiveOrdersView() {
   const [rows, setRows] = useState<Row[]>([]);
+  const [activeTab, setActiveTab] = useState("orders");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -74,6 +84,13 @@ export function LiveOrdersView() {
   }
   const columns: TableColumnsType<Row> = [
     { title: "N.º", key: "number", width: 95, fixed: "start", render: (_, row) => row.saved ? numberLabel(row.saved.id) : <Tag>Nuevo</Tag> },
+    { title: "Envío", key: "shipping-status", width: 155, fixed: "start", render: (_, row) =>
+      <Select<OrderInput["shipping_status"]> aria-label="Estado de envío" style={{ width: "100%" }} value={row.shipping_status} options={shippingStatusOptions} disabled={saving !== null} labelRender={({ value, label }) => <Tag color={shippingStatusColors[value as OrderInput["shipping_status"]]}>{label}</Tag>} onChange={value => {
+        const next = { ...row, shipping_status: value, dirty: true };
+        edit(row.key, { shipping_status: value });
+        if (row.saved) void save(next);
+      }} />
+    },
     textColumn("Clienta", "customer_name", 180, 150),
     textColumn("WhatsApp", "phone", 165, 40),
     textColumn("DNI (opcional)", "customer_document", 150, 40),
@@ -101,6 +118,7 @@ export function LiveOrdersView() {
       {!row.saved && <Button size="small" type="text" danger disabled={saving === row.key} onClick={() => setRows(previous => previous.filter(item => item.key !== row.key))}>Quitar borrador</Button>}
     </Space> },
   ];
+  const grouped = groupLiveOrders(rows);
   const confirmed = rows.flatMap(row => row.saved ? [row.saved] : []);
   const paid = confirmed.filter(order => order.payment_status === "PAID");
   const pending = confirmed.filter(order => order.payment_status === "PENDING");
@@ -113,6 +131,10 @@ export function LiveOrdersView() {
     </Space>
     {error && <Alert type="error" showIcon message={error} closable onClose={() => setError("")} />}
     <Typography.Text type="secondary">Seleccioná el correo y la modalidad: el monto se completa automáticamente y podés editarlo. Imprimir etiqueta guarda el pedido si hace falta y descarga el PDF listo para impresión. La etiqueta propia no reemplaza la guía oficial del correo.</Typography.Text>
-    <Table<Row> rowKey="key" columns={columns} dataSource={rows} loading={loading} scroll={{ x: 3270 }} pagination={false} size="small" bordered footer={() => <Button type="dashed" block icon={<PlusOutlined />} disabled={loading} onClick={add}>Agregar pedido</Button>} />
+    <Tabs activeKey={activeTab} onChange={setActiveTab} items={[
+      { key: "orders", label: "Pedidos (" + grouped.active.length + ")" },
+      { key: "delivered", label: "Envíos entregados (" + grouped.delivered.length + ")" },
+    ]} />
+    <Table<Row> rowKey="key" columns={columns} dataSource={activeTab === "delivered" ? grouped.delivered : grouped.active} loading={loading} scroll={{ x: 3425 }} pagination={false} size="small" bordered footer={activeTab === "orders" ? () => <Button type="dashed" block icon={<PlusOutlined />} disabled={loading || saving !== null} onClick={add}>Agregar pedido</Button> : undefined} />
   </Space>;
 }

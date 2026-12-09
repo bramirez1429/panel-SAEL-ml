@@ -34,6 +34,7 @@ export const orderInputSchema = z.object({
   province: z.string().max(120),
   postal_code: z.string().max(20),
   payment_status: z.enum(["PENDING", "PAID", "CANCELLED"]),
+  shipping_status: z.enum(["PENDING", "CANCELLED", "DELIVERED"]).default("PENDING"),
 });
 export const orderSchema = orderInputSchema.extend({
   id: z.number().int().positive(),
@@ -46,7 +47,7 @@ export type LiveOrder = z.infer<typeof orderSchema>;
 export const emptyOrder: OrderInput = {
   customer_name: "", phone: "", customer_document: "", customer_email: "", purchase_type: "PRENDA", detail: "", subtotal: 0,
   shipping_method: "PENDING", shipping_amount: 0, address: "", neighborhood: "", reference: "", locality: "",
-  province: "", postal_code: "", payment_status: "PENDING",
+  province: "", postal_code: "", payment_status: "PENDING", shipping_status: "PENDING",
 };
 export const total = (order: OrderInput) => Math.round((order.subtotal + order.shipping_amount) * 100) / 100;
 export const currency = (value: number) => value.toLocaleString("es-AR", { style: "currency", currency: "ARS" });
@@ -75,7 +76,7 @@ export function shippingPatch(method: ShippingMethod): Pick<OrderInput, "shippin
   return { shipping_method: method, shipping_amount: shippingOptions.find(option => option.value === method)?.amount ?? 0 };
 }
 export function labelProblem(order: OrderInput): string | null {
-  if (order.payment_status === "CANCELLED") return "El pedido está cancelado.";
+  if (order.payment_status === "CANCELLED" || order.shipping_status === "CANCELLED") return "El pedido está cancelado.";
   if (!order.customer_name.trim()) return "Completá el nombre de la clienta.";
   if (order.shipping_method === "PENDING") return "Seleccioná el correo o transporte.";
   if (order.shipping_method !== "PICKUP" && !order.address.trim()) return "Ingresá la dirección o sucursal de entrega.";
@@ -83,4 +84,14 @@ export function labelProblem(order: OrderInput): string | null {
 }
 export function canDownload(order: OrderInput) {
   return labelProblem(order) === null;
+}
+
+export function groupLiveOrders<T extends { shipping_status: OrderInput["shipping_status"]; saved?: { id: number; shipping_status: OrderInput["shipping_status"] } }>(rows: readonly T[]) {
+  const status = (row: T) => row.saved?.shipping_status ?? "PENDING";
+  const compare = (a: T, b: T) => (a.saved?.id ?? Number.MAX_SAFE_INTEGER) - (b.saved?.id ?? Number.MAX_SAFE_INTEGER);
+  return {
+    active: rows.filter(row => status(row) !== "DELIVERED").sort((a, b) =>
+      Number(status(a) === "CANCELLED") - Number(status(b) === "CANCELLED") || compare(a, b)),
+    delivered: rows.filter(row => status(row) === "DELIVERED").sort(compare),
+  };
 }
