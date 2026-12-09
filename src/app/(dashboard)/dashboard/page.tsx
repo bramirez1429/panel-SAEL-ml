@@ -56,6 +56,15 @@ export default async function DashboardPage() {
         <span className={styles.calculatorArrow} aria-hidden="true">→</span>
       </Link>
 
+      <Link href="/precio-de-envios" className={styles.calculatorCard}>
+        <span className={styles.calculatorIcon} aria-hidden="true">▤</span>
+        <span className={styles.calculatorText}>
+          <strong>Precio de envíos</strong>
+          <span>Tarifario de envíos Flex por cordón y localidad.</span>
+        </span>
+        <span className={styles.calculatorArrow} aria-hidden="true">→</span>
+      </Link>
+
       <div className={styles.lowerGrid}>
         <DashboardTasks />
 

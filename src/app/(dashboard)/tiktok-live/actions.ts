@@ -8,6 +8,8 @@ import { createAuthenticatedHttpClient } from "@/shared/api/authenticated-http-c
 import { HttpClient } from "@/shared/api/http-client.server";
 import { orderInputSchema, orderSchema, type LiveOrder } from "@/modules/tiktok-live/live-orders.model";
 
+import { flexPriceSchema, flexPricesSchema, type FlexPrice, type FlexPrices } from "@/modules/tiktok-live/flex-prices.model";
+
 type Result<T> = { ok: true; data: T } | { ok: false; message: string };
 const path = "/tiktok-live/orders";
 const previewOrigin = "https://panel-ml-git-tiktok-live-bramirez14s-projects.vercel.app";
@@ -55,5 +57,30 @@ export async function saveLiveOrder(input: unknown, id?: number, revision?: numb
       return { ok: false, message: "Otro usuario modificó este pedido. Copiá tus cambios y recargá." };
     }
     return { ok: false, message: "No se pudo guardar. Revisá el pedido antes de reintentar." };
+  }
+}
+
+const flexPath = "/tiktok-live/shipping-prices";
+
+export async function loadFlexPrices(): Promise<Result<FlexPrices>> {
+  try {
+    return { ok: true, data: flexPricesSchema.parse(await client().get(flexPath)) };
+  } catch (error) {
+    unstable_rethrow(error);
+    return { ok: false, message: "No se pudo cargar el tarifario Flex." };
+  }
+}
+
+export async function saveFlexPrice(position: number, amount: number, revision: number): Promise<Result<FlexPrice>> {
+  if (!Number.isSafeInteger(position) || position < 1 ||
+      !Number.isFinite(amount) || amount < 0 || amount > 999999999 ||
+      !Number.isSafeInteger(revision) || revision < 0 || revision > 2147483646) {
+    return { ok: false, message: "Precio inválido." };
+  }
+  try {
+    return { ok: true, data: flexPriceSchema.parse(await client().patch(flexPath + "/" + position, { amount, revision })) };
+  } catch (error) {
+    unstable_rethrow(error);
+    return { ok: false, message: "No se pudo guardar el precio. Verificá tus permisos o recargá la tabla." };
   }
 }
