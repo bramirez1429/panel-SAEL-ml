@@ -39,7 +39,7 @@ export function buildLabelPdf(order: LiveOrder): Uint8Array<ArrayBuffer> {
   line(y + 5); y -= 15;
   block("DESTINATARIO", 10, true);
   block(order.customer_name, 16, true);
-  block("Tel: " + order.phone, 12);
+  if (order.phone.trim()) block("Tel: " + order.phone, 12);
   if (order.address) block(order.address, 12);
   if (order.locality || order.province) block([order.locality, order.province].filter(Boolean).join(" - "), 12);
   if (order.postal_code) block("CP: " + order.postal_code, 12, true);
@@ -72,6 +72,8 @@ export function downloadLabel(order: LiveOrder) {
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = "SAEL-pedido-" + numberLabel(order.id) + ".pdf";
+  document.body.appendChild(anchor);
   anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
 }

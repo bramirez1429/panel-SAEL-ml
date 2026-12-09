@@ -5,7 +5,7 @@ import { Alert, Button, Card, Input, InputNumber, Select, Space, Statistic, Tabl
 import type { TableColumnsType } from "antd";
 import { DownloadOutlined, PlusOutlined, SaveOutlined } from "@ant-design/icons";
 import { loadLiveOrders, saveLiveOrder } from "@/app/(dashboard)/tiktok-live/actions";
-import { canDownload, currency, emptyOrder, numberLabel, shippingOptions, total, type LiveOrder, type OrderInput } from "./live-orders.model";
+import { carrierFor, carriers, currency, emptyOrder, labelProblem, modalityOptions, numberLabel, shippingPatch, total, type LiveOrder, type OrderInput, type ShippingMethod } from "./live-orders.model";
 import { downloadLabel } from "./live-label.client";
 
 type Row = OrderInput & { key: string; saved?: LiveOrder; dirty: boolean };
@@ -39,20 +39,38 @@ export function LiveOrdersView() {
   function add() {
     setRows(previous => [...previous, { ...emptyOrder, key: crypto.randomUUID(), dirty: true }]);
   }
-  async function save(row: Row) {
+  async function save(row: Row): Promise<LiveOrder | null> {
+    if (!row.customer_name.trim()) { setError("Ingresá el nombre de la clienta."); return null; }
+    if (["PENDING", "PICKUP"].includes(row.shipping_method) && row.shipping_amount !== 0) {
+      setError("Seleccioná un transporte con envío antes de guardar ese importe.");
+      return null;
+    }
     setSaving(row.key); setError("");
     try {
       const result = await saveLiveOrder(row, row.saved?.id, row.saved?.revision);
-      if (result.ok) setRows(previous => previous.map(item => item.key === row.key ? asRow(result.data) : item));
-      else setError(result.message);
+      if (result.ok) {
+        setRows(previous => previous.map(item => item.key === row.key ? asRow(result.data) : item));
+        return result.data;
+      }
+      setError(result.message);
     } catch { setError("No se pudo guardar el pedido."); }
     finally { setSaving(null); }
+    return null;
+  }
+  async function download(row: Row) {
+    setError("");
+    const problem = labelProblem(row);
+    if (problem) { setError(problem); return; }
+    const order = row.dirty || !row.saved ? await save(row) : row.saved;
+    if (!order) return;
+    try { downloadLabel(order); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo generar la etiqueta."); }
   }
   function textColumn(title: string, field: "customer_name" | "phone" | "detail" | "address" | "locality" | "province" | "postal_code", width: number, maxLength: number): TableColumnsType<Row>[number] {
     return { title, key: field, width, render: (_, row) => <Input aria-label={title} value={row[field]} maxLength={maxLength} disabled={saving === row.key} onChange={event => edit(row.key, { [field]: event.target.value })} /> };
   }
   function moneyColumn(title: string, field: "subtotal" | "shipping_amount"): TableColumnsType<Row>[number] {
-    return { title, key: field, width: 135, render: (_, row) => <InputNumber aria-label={title} style={{ width: "100%" }} min={0} max={999999999} precision={2} prefix="$" value={row[field]} disabled={saving === row.key || (field === "shipping_amount" && ["PENDING", "PICKUP"].includes(row.shipping_method))} onChange={value => edit(row.key, { [field]: value ?? 0 })} /> };
+    return { title, key: field, width: 135, render: (_, row) => <InputNumber aria-label={title} style={{ width: "100%" }} min={0} max={999999999} precision={2} prefix="$" value={row[field]} disabled={saving === row.key} onChange={value => edit(row.key, { [field]: value ?? 0 })} /> };
   }
   const columns: TableColumnsType<Row> = [
     { title: "N.º", key: "number", width: 95, fixed: "start", render: (_, row) => row.saved ? numberLabel(row.saved.id) : <Tag>Nuevo</Tag> },
@@ -61,7 +79,11 @@ export function LiveOrdersView() {
     { title: "Tipo de compra", key: "purchase", width: 145, render: (_, row) => <Select aria-label="Tipo de compra" style={{ width: "100%" }} value={row.purchase_type} options={purchaseOptions} disabled={saving === row.key} onChange={value => edit(row.key, { purchase_type: value })} /> },
     { title: "Detalle del pack o prenda", key: "detail", width: 270, render: (_, row) => <Input.TextArea aria-label="Detalle del pack o prenda" autoSize={{ minRows: 1, maxRows: 4 }} maxLength={2000} value={row.detail} disabled={saving === row.key} onChange={event => edit(row.key, { detail: event.target.value })} /> },
     moneyColumn("Subtotal", "subtotal"),
-    { title: "Tipo de envío", key: "shipping", width: 250, render: (_, row) => <Select aria-label="Tipo de envío" style={{ width: "100%" }} value={row.shipping_method} options={shippingOptions.map(({ value, label }) => ({ value, label }))} disabled={saving === row.key} onChange={value => edit(row.key, { shipping_method: value, shipping_amount: shippingOptions.find(option => option.value === value)?.amount ?? 0 })} /> },
+    { title: "Correo / transporte", key: "carrier", width: 195, render: (_, row) => <Select aria-label="Correo / transporte" style={{ width: "100%" }} value={carrierFor(row.shipping_method).value} options={carriers.map(({ value, label }) => ({ value, label }))} disabled={saving === row.key} onChange={value => {
+      const carrier = carriers.find(item => item.value === value);
+      if (carrier) edit(row.key, shippingPatch(carrier.methods[0]));
+    }} /> },
+    { title: "Modalidad de envío", key: "shipping", width: 170, render: (_, row) => <Select<ShippingMethod> aria-label="Modalidad de envío" style={{ width: "100%" }} value={row.shipping_method} options={modalityOptions(row.shipping_method)} disabled={saving === row.key} onChange={value => edit(row.key, shippingPatch(value))} /> },
     moneyColumn("Monto envío", "shipping_amount"),
     textColumn("Dirección / sucursal", "address", 240, 300),
     textColumn("Localidad", "locality", 155, 120),
@@ -71,14 +93,14 @@ export function LiveOrdersView() {
     { title: "Estado del pago", key: "payment", width: 150, render: (_, row) => <Select aria-label="Estado del pago" style={{ width: "100%" }} value={row.payment_status} options={paymentOptions} disabled={saving === row.key} onChange={value => edit(row.key, { payment_status: value })} /> },
     { title: "Acciones", key: "actions", width: 205, fixed: "end", render: (_, row) => <Space direction="vertical" size={4}>
       <Button size="small" type={row.dirty ? "primary" : "default"} icon={<SaveOutlined />} disabled={!row.dirty || saving !== null || !row.customer_name.trim()} loading={saving === row.key} onClick={() => void save(row)}>Guardar</Button>
-      <Button size="small" icon={<DownloadOutlined />} disabled={row.dirty || !row.saved || !canDownload(row)} onClick={() => { if (!row.saved) return; try { downloadLabel(row.saved); } catch (cause) { setError(cause instanceof Error ? cause.message : "No se pudo generar la etiqueta."); } }}>Descargar etiqueta</Button>
+      <Button size="small" icon={<DownloadOutlined />} disabled={saving !== null} onClick={() => void download(row)}>Descargar etiqueta</Button>
       {!row.saved && <Button size="small" type="text" danger disabled={saving === row.key} onClick={() => setRows(previous => previous.filter(item => item.key !== row.key))}>Quitar borrador</Button>}
     </Space> },
   ];
   const confirmed = rows.flatMap(row => row.saved ? [row.saved] : []);
   const paid = confirmed.filter(order => order.payment_status === "PAID");
   const pending = confirmed.filter(order => order.payment_status === "PENDING");
-  return <Space direction="vertical" size="large" style={{ width: "100%" }}>
+  return <Space direction="vertical" size="large" style={{ width: "100%", minWidth: 0, maxWidth: "100%" }}>
     <div><Typography.Title level={2}>TikTok Live</Typography.Title><Typography.Text type="secondary">Pedidos directos de SAEL · Etiquetas térmicas 100 × 150 mm</Typography.Text></div>
     <Space wrap>
       <Card size="small"><Statistic title="Pedidos guardados" value={confirmed.length} /></Card>
@@ -86,7 +108,7 @@ export function LiveOrdersView() {
       <Card size="small"><Statistic title="Pendiente" value={currency(pending.reduce((sum, row) => sum + total(row), 0))} /></Card>
     </Space>
     {error && <Alert type="error" showIcon message={error} closable onClose={() => setError("")} />}
-    <Typography.Text type="secondary">Editá directamente las celdas y guardá cada fila. La etiqueta propia no reemplaza la guía oficial del correo.</Typography.Text>
-    <Table<Row> rowKey="key" columns={columns} dataSource={rows} loading={loading} scroll={{ x: 2350 }} pagination={false} size="small" bordered footer={() => <Button type="dashed" block icon={<PlusOutlined />} disabled={loading} onClick={add}>Agregar pedido</Button>} />
+    <Typography.Text type="secondary">Seleccioná el correo y la modalidad: el monto se completa automáticamente y podés editarlo. Descargar etiqueta guarda el pedido si hace falta. La etiqueta propia no reemplaza la guía oficial del correo.</Typography.Text>
+    <Table<Row> rowKey="key" columns={columns} dataSource={rows} loading={loading} scroll={{ x: 2480 }} pagination={false} size="small" bordered footer={() => <Button type="dashed" block icon={<PlusOutlined />} disabled={loading} onClick={add}>Agregar pedido</Button>} />
   </Space>;
 }
