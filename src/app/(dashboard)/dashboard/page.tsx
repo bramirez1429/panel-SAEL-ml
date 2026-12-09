@@ -47,6 +47,15 @@ export default async function DashboardPage() {
         <span className={styles.calculatorArrow} aria-hidden="true">→</span>
       </Link>
 
+      <Link href="/tiktok-live" className={styles.calculatorCard}>
+        <span className={styles.calculatorIcon} aria-hidden="true">▤</span>
+        <span className={styles.calculatorText}>
+          <strong>TikTok Live – Ventas directas</strong>
+          <span>Registrá pedidos de WhatsApp, calculá envíos y descargá etiquetas térmicas.</span>
+        </span>
+        <span className={styles.calculatorArrow} aria-hidden="true">→</span>
+      </Link>
+
       <div className={styles.lowerGrid}>
         <DashboardTasks />
 

@@ -3,7 +3,8 @@
   "git": {
     "deploymentEnabled": {
       "promociones": false,
-      "main": true
+      "main": true,
+      "tiktok-live": false
     }
   }
 }
