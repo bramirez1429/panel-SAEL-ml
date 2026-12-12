@@ -49,7 +49,7 @@ describe("menús desplegables Tienda Nube y Sincronización", () => {
     expect(entries[0]?.kind).toBe("link");
   });
 
-  it("muestra Ventas y oculta Ranking productos y Replicar sin borrar las rutas originales", () => {
+  it("muestra Ventas y oculta Ranking productos, Replicar y Pedidos sin borrar las rutas originales", () => {
     const paths = createDashboardNavigationEntries().flatMap((entry) =>
       entry.kind === "link"
         ? [entry.section.href]
@@ -58,6 +58,8 @@ describe("menús desplegables Tienda Nube y Sincronización", () => {
     expect(paths).not.toContain("/ranking-productos");
     expect(paths).toContain("/ventas");
     expect(paths).not.toContain("/replicar");
+    expect(paths).not.toContain("/pedidos");
+    expect(dashboardSections.some((section) => section.href === "/pedidos")).toBe(true);
     expect(dashboardSections.some((section) => section.href === "/ranking-productos")).toBe(true);
     expect(dashboardSections.some((section) => section.href === "/ventas")).toBe(true);
     expect(dashboardSections.some((section) => section.href === "/replicar")).toBe(true);

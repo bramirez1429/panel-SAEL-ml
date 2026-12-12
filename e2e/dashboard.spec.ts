@@ -28,11 +28,12 @@ test("navigates between dashboard sections while preserving the shell", async ({
   await expect(sidebar).toBeVisible();
   await expect(header).toBeVisible();
 
-  await sidebar.getByRole("link", { name: "Pedidos" }).click();
+  await expect(sidebar.getByRole("link", { name: "Pedidos", exact: true })).toHaveCount(0);
+  await sidebar.getByRole("link", { name: "Ventas", exact: true }).click();
 
-  await expect(page).toHaveURL(/\/pedidos$/);
+  await expect(page).toHaveURL(/\/ventas$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Pedidos" }),
+    page.getByRole("heading", { level: 1, name: "Ventas" }),
   ).toBeVisible();
   await expect(sidebar).toBeVisible();
   await expect(header).toBeVisible();
