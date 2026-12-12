@@ -4,6 +4,7 @@ import { groupDispatchDays, groupUpcomingShipments, isLateShipment } from "./shi
 import { logisticsLabel, shippingStatus, type Shipment, type ShipmentsData } from "./shipments.model";
 import { ShipmentTabs } from "./shipments-tabs.client";
 import { ShipmentsSkeleton } from "./shipments-skeleton";
+import { ShipmentPreparationProvider, ShipmentPreparationStatus, ShipmentPreparationCheck } from "./shipment-preparation.client";
 import local from "./shipments-daily.module.css";
 
 type IconName = "calendar" | "clock" | "package" | "refresh";
@@ -31,9 +32,12 @@ function formatDeadline(value: string | null) {
   return formatDate(value) + " hs";
 }
 
-/** Muestra cada envío y sus productos sin controles de preparación. */
-function ShipmentCard({ shipment, now }: { shipment: Shipment; now: string }) {
+/** Muestra el envío y los controles internos de preparación de pedidos activos. */
+function ShipmentCard({ shipment, now, preparationUnavailable }: { shipment: Shipment; now: string; preparationUnavailable: boolean }) {
   const late = isLateShipment(shipment, now);
+  const canPrepare = !["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage) &&
+    ["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "") && shipment.logistic !== "fulfillment";
+  const activeOrders = shipment.orders.filter(order => !order.cancelled);
   return (
     <article className={styles.orderCard + " " + local.shipmentCard} data-late={late}>
       <div className={styles.orderTop}>
@@ -45,6 +49,7 @@ function ShipmentCard({ shipment, now }: { shipment: Shipment; now: string }) {
         <span className={local.status} data-late={late}>{late ? "Despacho atrasado" : shippingStatus(shipment)}</span>
       </div>
       <div className={local.deadline} data-late={late}><ShipmentIcon name="clock" /><span>Despachar hasta <strong>{formatDeadline(shipment.deadline)}</strong></span></div>
+      {canPrepare && !preparationUnavailable ? <ShipmentPreparationStatus orders={activeOrders.map(({ orderId, completedAt }) => ({ orderId, completedAt }))} /> : null}
       {shipment.orders.map(order => (
         <section key={order.orderId} className={local.order}>
           <div className={styles.orderTop}>
@@ -62,6 +67,7 @@ function ShipmentCard({ shipment, now }: { shipment: Shipment; now: string }) {
               </div>
             </div>
           ))}
+          {canPrepare && !order.cancelled && order.lines.length > 0 ? <ShipmentPreparationCheck order={{ orderId: order.orderId, completedAt: order.completedAt }} lines={order.lines.length} disabled={preparationUnavailable} /> : null}
         </section>
       ))}
     </article>
@@ -69,7 +75,7 @@ function ShipmentCard({ shipment, now }: { shipment: Shipment; now: string }) {
 }
 
 /** Renderiza el estado vacío o las tarjetas del día seleccionado. */
-function ShipmentList({ shipments, now }: { shipments: readonly Shipment[]; now: string }) {
+function ShipmentList({ shipments, now, preparationUnavailable }: { shipments: readonly Shipment[]; now: string; preparationUnavailable: boolean }) {
   if (!shipments.length) return (
     <div className={local.empty}>
       <span className={local.emptyIcon}><ShipmentIcon name="package" /></span>
@@ -77,16 +83,16 @@ function ShipmentList({ shipments, now }: { shipments: readonly Shipment[]; now:
       <span>No se informaron despachos para este día.</span>
     </div>
   );
-  return <div className={styles.orderList}>{shipments.map(shipment => <ShipmentCard key={shipment.key} shipment={shipment} now={now} />)}</div>;
+  return <div className={styles.orderList}>{shipments.map(shipment => <ShipmentCard key={shipment.key} shipment={shipment} now={now} preparationUnavailable={preparationUnavailable} />)}</div>;
 }
 
 /** Presenta los próximos envíos con un divisor por día, sin duplicar mañana. */
-function UpcomingShipments({ shipments, now }: { shipments: readonly Shipment[]; now: string }) {
-  if (!shipments.length) return <ShipmentList shipments={shipments} now={now} />;
+function UpcomingShipments({ shipments, now, preparationUnavailable }: { shipments: readonly Shipment[]; now: string; preparationUnavailable: boolean }) {
+  if (!shipments.length) return <ShipmentList shipments={shipments} now={now} preparationUnavailable={preparationUnavailable} />;
   return <div className={local.futureGroups}>{groupUpcomingShipments(shipments).map(([day, group]) => (
     <section key={day} className={local.futureGroup}>
       <h3 className={local.dateDivider}><ShipmentIcon name="calendar" />{new Intl.DateTimeFormat("es-AR", { dateStyle: "full", timeZone: "UTC" }).format(new Date(day + "T12:00:00Z"))}<small>{group.length} envío(s)</small></h3>
-      <ShipmentList shipments={group} now={now} />
+      <ShipmentList shipments={group} now={now} preparationUnavailable={preparationUnavailable} />
     </section>
   ))}</div>;
 }
@@ -97,16 +103,19 @@ export function DailyShipments({ data, error, loading = false, reload }: {
 }) {
   const groups = data ? groupDispatchDays(data.shipments, data.today) : null;
   return (
+    <ShipmentPreparationProvider snapshot={data?.fetchedAt ?? ""}>
     <ShipmentTabs todayCount={groups?.today.length} tomorrowCount={groups?.tomorrow.length} yesterdayCount={groups?.yesterday.length} upcomingCount={groups?.upcoming.length}
-      today={groups ? <ShipmentList shipments={groups.today} now={data!.fetchedAt} /> : null}
-      tomorrow={groups ? <ShipmentList shipments={groups.tomorrow} now={data!.fetchedAt} /> : null}
-      yesterday={groups ? <ShipmentList shipments={groups.yesterday} now={data!.fetchedAt} /> : null}
-      upcoming={groups ? <UpcomingShipments shipments={groups.upcoming} now={data!.fetchedAt} /> : null}
+      today={groups ? <ShipmentList shipments={groups.today} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
+      tomorrow={groups ? <ShipmentList shipments={groups.tomorrow} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
+      yesterday={groups ? <ShipmentList shipments={groups.yesterday} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
+      upcoming={groups ? <UpcomingShipments shipments={groups.upcoming} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
       loading={loading} onReload={reload} skeleton={<ShipmentsSkeleton />}>
       {error ? <p role="alert" className={local.warning}>{error}</p> : null}
+      {data?.preparationUnavailable ? <p role="alert" className={local.warning}>No se pudo consultar la preparación guardada. Los checks están deshabilitados.</p> : null}
       {data?.truncated || data?.unparsed ? <details className={local.warning}><summary>Mercado Libre: consulta incompleta</summary>{data.truncated ? <p>Se alcanzó el límite de pedidos de la consulta.</p> : null}{data.unparsed ? <p>{data.unparsed} pedido(s) con datos no interpretables.</p> : null}</details> : null}
       {groups?.missing.length ? <details className={local.notice}><summary>{groups.missing.length} envío(s) requieren verificar su fecha de despacho</summary><ul>{groups.missing.map(s => <li key={s.key}>{s.shipmentId ? "Envío #" + s.shipmentId : "Pedido #" + (s.orders[0]?.orderId ?? "—")}: {s.issue ?? "Mercado Libre no devolvió el plazo"}</li>)}</ul></details> : null}
       {data ? <small className={styles.muted}>Actualizado: {formatDate(data.fetchedAt)} · Hora argentina</small> : null}
     </ShipmentTabs>
+    </ShipmentPreparationProvider>
   );
 }

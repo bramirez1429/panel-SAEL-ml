@@ -22,7 +22,7 @@ export function ShipmentListFrame({ children, busy, count }: {
 /** Reproduce una tarjeta de envío: identificación, plazo, pedido y producto. */
 function ShipmentCardSkeleton() {
   return (
-    <div className={styles.orderCard} aria-hidden="true">
+    <div className={styles.orderCard + " " + local.shipmentCard} aria-hidden="true">
       <div className={styles.orderTop}>
         <div className={styles.orderIdentity}>
           <span className={local.skeletonIcon} />
