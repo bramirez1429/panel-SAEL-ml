@@ -41,19 +41,8 @@ function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation 
   const canPrepare = allowPreparation && !["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage) &&
     ["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "") && shipment.logistic !== "fulfillment";
   const activeOrders = shipment.orders.filter(order => !order.cancelled).map(order => ({ orderId: order.orderId, completedAt: order.completedAt, unitKeys: order.lines.flatMap(preparationUnitKeys) }));
-  return (
-    <article className={styles.orderCard + " " + local.shipmentCard} data-late={late}>
-      <div className={styles.orderTop}>
-        <div className={styles.orderIdentity}>
-          <span className={local.icon}><ShipmentIcon name="package" /></span>
-          <strong>{shipment.shipmentId ? "Envío #" + shipment.shipmentId : "Pedido sin envío asociado"}</strong>
-          <small>{logisticsLabel(shipment.logistic)}</small>
-        </div>
-        <span className={local.status} data-late={late}>{late ? "Despacho atrasado" : shippingStatus(shipment)}</span>
-      </div>
-      <div className={local.deadline} data-late={late}><ShipmentIcon name="clock" /><span>Despachar hasta <strong>{formatDeadline(shipment.deadline)}</strong></span></div>
-      {canPrepare && !preparationUnavailable ? <ShipmentPreparationStatus orders={activeOrders} /> : null}
-      {shipment.orders.map(order => (
+  const productCount = shipment.orders.reduce((sum, order) => sum + order.lines.length, 0);
+  const products = shipment.orders.map(order => (
         <section key={order.orderId} className={local.order}>
           <div className={styles.orderTop}>
             <strong>Pedido #{order.orderId}</strong>
@@ -66,13 +55,30 @@ function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation 
               <div className={styles.lineInfo}>
                 <strong>{line.title}</strong>
                 <small>{[line.color, line.size, line.sku].filter(Boolean).join(" · ") || "Sin atributos informados"}</small>
-                <strong>{line.quantity} {line.quantity === 1 ? "unidad" : "unidades"}</strong>
+                <span className={local.unitTag}>{line.quantity} {line.quantity === 1 ? "unidad" : "unidades"}</span>
                 {canPrepare && !order.cancelled ? <ShipmentPreparationCheck order={{ orderId: order.orderId, completedAt: order.completedAt, unitKeys: order.lines.flatMap(preparationUnitKeys) }} units={preparationUnitKeys(line)} disabled={preparationUnavailable} /> : null}
               </div>
             </div>
           ))}
         </section>
-      ))}
+      ));
+  return (
+    <article className={styles.orderCard + " " + local.shipmentCard} data-late={late}>
+      <div className={styles.orderTop}>
+        <div className={styles.orderIdentity}>
+          <span className={local.icon}><ShipmentIcon name="package" /></span>
+          <strong>{shipment.shipmentId ? "Envío #" + shipment.shipmentId : "Pedido sin envío asociado"}</strong>
+          <small>{logisticsLabel(shipment.logistic)}</small>
+        </div>
+        <span className={local.status} data-late={late}>{late ? "Despacho atrasado" : shippingStatus(shipment)}</span>
+      </div>
+      <div className={local.productMeta}><span className={local.productTag}>{productCount} {productCount === 1 ? "producto" : "productos"}</span></div>
+      <div className={local.deadline} data-late={late}><ShipmentIcon name="clock" /><span>Despachar hasta <strong>{formatDeadline(shipment.deadline)}</strong></span></div>
+      {canPrepare && !preparationUnavailable ? <ShipmentPreparationStatus orders={activeOrders} /> : null}
+      {productCount > 1 ? <details className={local.productDisclosure}>
+        <summary><span className={local.showProducts}>Ver {productCount} productos</span><span className={local.hideProducts}>Ocultar productos</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 9 6 6 6-6" /></svg></summary>
+        <div className={local.productList}>{products}</div>
+      </details> : <div className={local.productList}>{products}</div>}
     </article>
   );
 }
@@ -125,9 +131,13 @@ export function DailyShipments({ data, error, loading = false, reload }: {
       loading={loading} onReload={reload} skeleton={<ShipmentsSkeleton />}>
       {error ? <p role="alert" className={local.warning}>{error}</p> : null}
       {data?.preparationUnavailable ? <p role="alert" className={local.warning}>No se pudo consultar la preparación guardada. Los checks están deshabilitados.</p> : null}
-      {data?.truncated || data?.unparsed ? <details className={local.warning}><summary>Mercado Libre: consulta incompleta</summary>{data.truncated ? <p>Se alcanzó el límite de pedidos de la consulta.</p> : null}{data.unparsed ? <p>{data.unparsed} pedido(s) con datos no interpretables.</p> : null}</details> : null}
-      {groups?.missing.length ? <details className={local.notice}><summary>{groups.missing.length} envío(s) requieren verificar su fecha de despacho</summary><ul>{groups.missing.map(s => <li key={s.key}>{s.shipmentId ? "Envío #" + s.shipmentId : "Pedido #" + (s.orders[0]?.orderId ?? "—")}: {s.issue ?? "Mercado Libre no devolvió el plazo"}</li>)}</ul></details> : null}
-      {data ? <small className={styles.muted}>Actualizado: {formatDate(data.fetchedAt)} · Hora argentina</small> : null}
+      {data?.truncated || data?.unparsed || groups?.missing.length ? <details className={local.warning}>
+        <summary>Mercado Libre: consulta incompleta</summary>
+        {data?.truncated ? <p>Se alcanzó el límite de pedidos de la consulta.</p> : null}
+        {data?.unparsed ? <p>{data.unparsed} pedido(s) con datos no interpretables.</p> : null}
+        {groups?.missing.length ? <><p>{groups.missing.length} envío(s) sin fecha de despacho verificable:</p><ul>{groups.missing.map(s => <li key={s.key}>{s.shipmentId ? "Envío #" + s.shipmentId : "Pedido #" + (s.orders[0]?.orderId ?? "—")}: {s.issue ?? "Mercado Libre no devolvió el plazo"}</li>)}</ul></> : null}
+      </details> : null}
+      {data ? <small className={local.updated}>Actualizado: {formatDate(data.fetchedAt)} hs · Hora argentina</small> : null}
     </ShipmentTabs>
     </ShipmentPreparationProvider>
   );

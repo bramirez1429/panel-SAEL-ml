@@ -111,3 +111,31 @@
 /* Los checks de cada unidad se muestran debajo de su producto, con área táctil cómoda. */
 .preparationControl .preparationCheck { font-size: 12px; padding-inline: 0; min-height: 44px; }
 .preparationControl { border-top-color: #e4e4e4; }
+
+/* Módulos independientes: la cabecera y cada envío tienen su propio borde. */
+.listFrame { padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.listHeading { padding: 0 2px; border: 0; min-height: 28px; }
+.listHeading h3 { margin: 0; font-size: clamp(17px, 1.7vw, 20px); color: #263858; font-weight: 700; letter-spacing: -.02em; }
+.updated { display: block; color: #697a95; font-size: 12px; padding-inline: 2px; }
+.skeletonUpdated { display: block; width: min(260px, 85%); height: 13px; border-radius: 6px; background: linear-gradient(90deg,#e9eef5 25%,#f8fafc 50%,#e9eef5 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite linear; }
+.order { border: 0; border-radius: 0; padding: 0; box-shadow: none; }
+.productList { display: grid; gap: 14px; min-width: 0; }
+.productList > section + section { border-top: 1px solid #e4e4e4; padding-top: 12px; }
+.productMeta { display: flex; align-items: center; justify-content: flex-end; }
+.productTag, .unitTag { display: inline-flex; width: fit-content; padding: 4px 9px; border-radius: 7px; font-size: 12px; line-height: 1.4; font-weight: 650; }
+.productTag { color: #4059a0; background: #eef2ff; }
+.unitTag { color: #397653; background: #e9f3ed; }
+.productDisclosure { border-top: 1px solid #e4e4e4; min-width: 0; }
+.productDisclosure > summary { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; color: #3159aa; font-size: 13px; font-weight: 650; list-style: none; }
+.productDisclosure > summary::-webkit-details-marker { display: none; }
+.productDisclosure > summary:focus-visible { outline: 2px solid #2857d7; outline-offset: 3px; border-radius: 4px; }
+.productDisclosure .hideProducts, .productDisclosure[open] .showProducts { display: none; }
+.productDisclosure[open] .hideProducts { display: inline; }
+.productDisclosure[open] > summary svg { transform: rotate(180deg); }
+.productDisclosure .productList { padding-top: 6px; }
+@media (max-width: 600px) {
+  .listFrame, .order { border: 0; box-shadow: none; }
+  .shipmentsPanel { padding: 14px; gap: 12px; }
+  .shipmentCard { gap: 11px; padding: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .skeletonUpdated { animation: none; } }

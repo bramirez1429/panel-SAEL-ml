@@ -4,7 +4,7 @@ import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import local from "./shipments-daily.module.css";
 import { ShipmentToolbar, type ShipmentDay } from "./shipments-toolbar";
-import { ShipmentListFrame } from "./shipments-skeleton";
+import { ShipmentHeader, ShipmentListFrame } from "./shipments-skeleton";
 type Props = {
   today: ReactNode; tomorrow: ReactNode; yesterday: ReactNode; upcoming: ReactNode;
   todayCount?: number; tomorrowCount?: number; yesterdayCount?: number; upcomingCount?: number;
@@ -28,7 +28,7 @@ export function ShipmentTabs({ today, tomorrow, yesterday, upcoming, todayCount,
 
   return (
     <div className={local.content}>
-      <ShipmentToolbar day={day} counts={counts} busy={busy} onSelect={setDay} onRefresh={refresh} />
+      <ShipmentHeader><ShipmentToolbar day={day} counts={counts} busy={busy} onSelect={setDay} onRefresh={refresh} /></ShipmentHeader>
       {children}
       <ShipmentListFrame busy={busy} count={counts[day]}>{busy ? skeleton : panels[day]}</ShipmentListFrame>
     </div>

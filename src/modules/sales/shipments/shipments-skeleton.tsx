@@ -3,14 +3,25 @@ import styles from "../operations/sales-operations.module.css";
 import { ShipmentToolbar } from "./shipments-toolbar";
 import local from "./shipments-daily.module.css";
 
-/** Mantiene el mismo contenedor y encabezado durante la carga y con datos reales. */
+/** Cabecera independiente compartida por la vista real y el skeleton inicial. */
+export function ShipmentHeader({ children }: { children: ReactNode }) {
+  return <section className={styles.panel + " " + local.shipmentsPanel}>
+    <header className={styles.heading}>
+      <div><span className={styles.eyebrow}>MERCADO LIBRE</span><h2>Envíos</h2>
+        <p>Organizá tus despachos según la fecha indicada por Mercado Libre.</p></div>
+    </header>
+    {children}
+  </section>;
+}
+
+/** Lista sin recuadro exterior, con un título de jerarquía secundaria. */
 export function ShipmentListFrame({ children, busy, count }: {
   children: ReactNode; busy: boolean; count?: number;
 }) {
   return (
-    <section className={local.listFrame} aria-label="Detalle de envíos" aria-busy={busy}>
+    <section className={local.listFrame} aria-label="Detalles de envíos" aria-busy={busy}>
       <div className={local.listHeading}>
-        <strong>Detalle de envíos</strong>
+        <h3>Detalles de envíos</h3>
         {busy ? <span className={local.skeletonTotal} aria-hidden="true" /> :
           count !== undefined ? <small>{count} {count === 1 ? "envío" : "envíos"}</small> : null}
       </div>
@@ -30,6 +41,7 @@ function ShipmentCardSkeleton() {
         </div>
         <span className={local.skeletonStatus} />
       </div>
+      <span className={local.skeletonStatus} />
       <div className={local.deadline}>
         <span className={local.skeletonClock} />
         <span className={local.skeletonDeadline} />
@@ -61,7 +73,8 @@ export function ShipmentsSkeleton() {
 export function ShipmentsInitialSkeleton() {
   return (
     <div className={local.content}>
-      <ShipmentToolbar day="today" busy />
+      <ShipmentHeader><ShipmentToolbar day="today" busy /></ShipmentHeader>
+      <span className={local.skeletonUpdated} aria-hidden="true" />
       <ShipmentListFrame busy><ShipmentsSkeleton /></ShipmentListFrame>
     </div>
   );
