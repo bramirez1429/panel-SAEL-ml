@@ -1,24 +1,18 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Alert, Badge, Button, Checkbox, Empty, Input, Popover, Segmented, Select, Skeleton, Tag } from "antd";
-import { BellOutlined, CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, InboxOutlined, ReloadOutlined, ShoppingCartOutlined, ArrowRightOutlined, PictureOutlined } from "@ant-design/icons";
-import Image from "next/image";
+import { Alert, Badge, Button, Empty, Input, Popover, Segmented, Select, Skeleton, Tag } from "antd";
+import { BellOutlined, CheckCircleOutlined, ClockCircleOutlined, CloseCircleOutlined, InboxOutlined, ReloadOutlined, ShoppingCartOutlined, ArrowRightOutlined, SyncOutlined } from "@ant-design/icons";
 import Link from "next/link";
 import { useSalesOperations } from "./sales-operations-provider.client";
 import { syncMercadoLibreSalesAction } from "./sales-operations.actions";
-import { argentinaDate, argentinaOrderDay, channelLabel, money, selectSalesOrders, summarizeSalesOrders, salesPeriodLabels, type SaleOrder, type SalesOperations, type SalesPeriod, type SalesChannelFilter } from "./sales-operations.model";
-import { SaleVariants } from "../presentation/sale-variants.client";
+import { argentinaDate, argentinaOrderDay, channelLabel, selectSalesOrders, summarizeSalesOrders, salesPeriodLabels, type SaleOrder, type SalesOperations, type SalesPeriod, type SalesChannelFilter } from "./sales-operations.model";
+import { OrderCard } from "./sales-order-card.client";
 import styles from "./sales-operations.module.css";
+import local from "./sales-workspace.module.css";
+import { SalesOrderSkeleton } from "./sales-order-skeleton";
 
 const orderKey = (order: SaleOrder) => order.channel + ":" + order.orderId;
-
-const statusLabels: Record<SaleOrder["status"], string> = {
-  PENDING: "Pendiente", COMPLETED: "Completada", CANCELLED: "Cancelada",
-};
-const statusColors: Record<SaleOrder["status"], string> = {
-  PENDING: "gold", COMPLETED: "success", CANCELLED: "error",
-};
 
 export function SalesNotifications() {
   const { data, error, loading, read, refresh } = useSalesOperations();
@@ -75,9 +69,9 @@ export function SalesHomeSummary({ period = "today", scopedSummary, inWorkspace 
   const { data, error, loading, refresh } = useSalesOperations();
   const summary = inWorkspace ? scopedSummary : data?.summary;
   const heading = period === "today" ? "Ventas de hoy" : period === "yesterday" ? "Ventas de ayer" : `Ventas · ${salesPeriodLabels[period].toLowerCase()}`;
-  return <section className={styles.panel} aria-label={heading}>
+  return <section className={styles.panel + (inWorkspace ? " " + local.panel : "")} aria-label={heading}>
     <div className={styles.heading}>
-      <div><span className={styles.eyebrow}>CENTRO DE VENTAS</span><h2>{heading}</h2>
+      <div>{!inWorkspace ? <span className={styles.eyebrow}>CENTRO DE VENTAS</span> : null}<h2>{heading}</h2>
         <p>Controlá los pedidos de tus dos canales en un solo lugar.</p></div>
       {inWorkspace ? <Tag>{salesPeriodLabels[period]}</Tag> : <Link className={styles.primaryLink} href="/ventas">Ver ventas <ArrowRightOutlined /></Link>}
     </div>
@@ -91,88 +85,25 @@ export function SalesHomeSummary({ period = "today", scopedSummary, inWorkspace 
   </section>;
 }
 
-function Photo({ src, alt }: Readonly<{ src: string | null; alt: string }>) {
-  const [failed, setFailed] = useState(false);
-  return <div className={styles.photo}>
-    {src?.startsWith("https://") && !failed ? <Image src={src} alt={alt} width={66} height={76} unoptimized
-      onError={() => setFailed(true)} className={styles.photoImage} /> : <PictureOutlined aria-label="Sin foto disponible" />}
-  </div>;
-}
-
-function OrderCard({ order, initialOpen = false }: Readonly<{ order: SaleOrder; initialOpen?: boolean }>) {
-  const { complete } = useSalesOperations();
-  const [expanded, setExpanded] = useState(initialOpen);
-  const [saving, setSaving] = useState(false);
-  const [failure, setFailure] = useState(false);
-  const [override, setOverride] = useState<boolean | null>(null);
-  const checked = override ?? order.status === "COMPLETED";
-  const toggle = async (value: boolean) => {
-    setSaving(true); setFailure(false); setOverride(value);
-    const success = await complete(order, value);
-    setOverride(null); setSaving(false);
-    if (!success) setFailure(true);
-  };
-  return <article className={styles.orderCard} data-status={order.status}>
-    <div className={styles.orderTop}>
-      <div className={styles.orderIdentity}>
-        <Tag className={styles.channelTag} color={order.channel === "MERCADOLIBRE" ? "gold" : "blue"}>{channelLabel(order.channel)}</Tag>
-        <strong>Pedido #{order.orderId}</strong>
-        {order.unread ? <span className={styles.newLabel}>Nueva</span> : null}
-        <small>{argentinaDate(order.soldAt)}</small>
-      </div>
-      <Tag color={statusColors[order.status]}>{statusLabels[order.status]}</Tag>
-    </div>
-    <div className={styles.orderMain}>
-      <div className={styles.productPreview}>
-        <Photo key={order.lines[0]?.imageUrl ?? orderKey(order)} src={order.lines[0]?.imageUrl ?? null} alt={order.lines[0]?.productName ?? "Producto"} />
-        <div><strong>{order.lines[0]?.productName ?? "Pedido"}</strong>
-          <p>{order.lines.length > 1 ? "+" + (order.lines.length - 1) + " producto(s) más · " : ""}{order.quantity} unidad(es)</p>
-          <small>{[order.lines[0]?.color, order.lines[0]?.size, order.lines[0]?.sku].filter(Boolean).join(" · ") || "Sin atributos"}</small>
-        </div>
-      </div>
-      <div className={styles.orderAmount}><span>Importe de productos</span><strong>{money(order.amount, order.currency)}</strong>
-        {order.buyer ? <small>{order.buyer}</small> : null}</div>
-    </div>
-    <div className={styles.orderActions}>
-      <Checkbox checked={checked} disabled={saving || order.status === "CANCELLED"} onChange={(event) => void toggle(event.target.checked)}>
-        {order.status === "CANCELLED" ? "Pedido cancelado" : saving ? "Guardando..." : checked ? "Preparación completada" : "Marcar como completada"}
-      </Checkbox>
-      <Button type="link" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded}>
-        {expanded ? "Ocultar detalle" : "Ver detalle"}
-      </Button>
-    </div>
-    {failure ? <Alert type="error" showIcon title="No se pudo guardar el estado. Reintentá." /> : null}
-    {expanded ? <div className={styles.orderDetails}>
-      <div className={styles.detailFacts}>
-        <span>Comprador: <strong>{order.buyer ?? "Sin dato"}</strong></span>
-        <span>Pago: <strong>{order.status === "CANCELLED" ? "Pedido cancelado" : "Pagado"}</strong></span>
-        <span>Envío: <strong>{order.shippingStatus ?? "Sin dato"}</strong></span>
-        {order.completedAt ? <span>Completada: <strong>{argentinaDate(order.completedAt)}</strong></span> : null}
-      </div>
-      {order.lines.map((line) => <div className={styles.line} key={line.id}>
-        <Photo key={line.imageUrl ?? line.id} src={line.imageUrl} alt={line.productName} />
-        <div className={styles.lineInfo}><strong>{line.productName}</strong>
-          <small>{[line.color, line.size].filter(Boolean).join(" · ") || "Sin atributos"}</small>
-          <small>SKU: {line.sku ?? "Sin SKU"} · Cantidad: {line.quantity}</small>
-          <small>Precio unitario: {money(line.unitPrice, order.currency)}</small>
-          {order.status !== "CANCELLED" ? <SaleVariants saleId={line.id} /> : null}
-        </div>
-      </div>)}
-    </div> : null}
-  </article>;
-}
-
 type Filter = "ALL" | SaleOrder["status"];
 export function SalesWorkspace({ focusOrder, initialPeriod, initialChannel }: Readonly<{ focusOrder?: string; initialPeriod?: SalesPeriod; initialChannel?: SalesChannelFilter }>) {
-  const { data, error, loading, refresh } = useSalesOperations();
+  const { data, error, loading, refresh, lastUpdated } = useSalesOperations();
+  const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState<Filter>("ALL");
   const [channel, setChannel] = useState<SalesChannelFilter>(initialChannel ?? "ALL");
   const [period, setPeriod] = useState<SalesPeriod>(initialPeriod ?? (focusOrder ? "month" : "week"));
   const [search, setSearch] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<{ type: "success" | "warning" | "error"; message: string } | null>(null);
+  /** Actualiza solo el listado, sin disparar la sincronización externa. */
+  async function refreshList() {
+    if (refreshing || syncing) return;
+    setRefreshing(true);
+    try { await refresh(); } finally { setRefreshing(false); }
+  }
+  /** Conserva la sincronización manual y el resultado de la API existente. */
   const syncMercadoLibre = async () => {
-    if (syncing) return;
+    if (syncing || refreshing) return;
     setSyncing(true);
     setSyncNotice(null);
     try {
@@ -201,19 +132,19 @@ export function SalesWorkspace({ focusOrder, initialPeriod, initialChannel }: Re
 
   return <main className={styles.workspace} data-dashboard-full-width="true">
     <SalesHomeSummary period={period} scopedSummary={summary} inWorkspace />
-    <section className={styles.panel}>
+    <section className={styles.panel + " " + local.panel}>
       <div className={styles.heading}>
         <div><span className={styles.eyebrow}>GESTIÓN DE PEDIDOS</span><h2>Todas tus ventas</h2>
           <p>Marcá una venta cuando ya esté preparada. El estado de envío no cambia en las plataformas.</p></div>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-          <Button icon={<ReloadOutlined />} onClick={() => void refresh()}>Actualizar listado</Button>
-          <Button type="primary" icon={<ReloadOutlined />} loading={syncing}
-            onClick={() => void syncMercadoLibre()}>Sincronizar Mercado Libre</Button>
-        </div>
+      </div>
+      <div className={local.actions}>
+        <Button icon={<ReloadOutlined />} loading={refreshing} disabled={syncing || loading} onClick={() => void refreshList()}>Actualizar listado</Button>
+        <Button type="primary" icon={<SyncOutlined />} loading={syncing} disabled={refreshing || loading}
+          onClick={() => void syncMercadoLibre()}>Sincronizar Mercado Libre</Button>
       </div>
       {syncNotice ? <Alert showIcon type={syncNotice.type} title={syncNotice.message} /> : null}
       <div className={styles.filters}>
-        <Segmented<Filter> value={filter} onChange={setFilter} options={[
+        <Segmented<Filter> className={local.statusFilters} block value={filter} onChange={setFilter} options={[
           { label: "Todas", value: "ALL" }, { label: "Pendientes", value: "PENDING" },
           { label: "Completadas", value: "COMPLETED" }, { label: "Canceladas", value: "CANCELLED" },
         ]}/>
@@ -227,8 +158,12 @@ export function SalesWorkspace({ focusOrder, initialPeriod, initialChannel }: Re
           <Input allowClear value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar pedido, producto o SKU" aria-label="Buscar ventas" />
         </div>
       </div>
-      <div className={styles.resultHeader}><span>{data ? results.length + " pedido(s)" : "Pedidos"}</span><small>{data ? `${scoped.length} pedidos en el período · ${data.orders.length} disponibles en ${data.days} días · ` : ""}Ordenados por fecha de venta</small></div>
-      {loading && !data ? <Skeleton active paragraph={{ rows: 5 }} /> :
+    </section>
+    <section className={local.listSection} aria-label="Detalles de ventas" aria-busy={loading || refreshing}>
+      {lastUpdated ? <small className={local.updated}>Actualizado: {argentinaDate(lastUpdated)} hs · Hora argentina</small> : null}
+      <div className={local.listHeading}><h3>Detalles de ventas</h3><small>{data ? results.length + (results.length === 1 ? " pedido" : " pedidos") : "Pedidos"}</small></div>
+      <small className={local.updated}>{data ? `${scoped.length} pedidos en el período · ${data.orders.length} disponibles en ${data.days} días · ` : ""}Ordenados por fecha de venta</small>
+      {loading && !data ? <SalesOrderSkeleton /> :
         !data && error ? <Alert type="error" showIcon title={error} /> :
         !results.length ? <Empty image={<InboxOutlined style={{ fontSize: 42 }} />} description={period === "today" ? "No hay pedidos registrados hoy. Seleccioná Últimos 7 días para ver las ventas anteriores." : "No hay pedidos para estos filtros."} /> :
         <div className={styles.orderList}>{results.map((order) => <OrderCard key={orderKey(order)} order={order} initialOpen={orderKey(order) === focusOrder} />)}</div>}

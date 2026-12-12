@@ -8,6 +8,7 @@ type OperationsContext = {
   data: SalesOperations | null;
   error: string | null;
   loading: boolean;
+  lastUpdated: string | null;
   refresh: () => Promise<boolean>;
   complete: (order: OrderKey, completed: boolean) => Promise<boolean>;
   read: (order: OrderKey) => Promise<boolean>;
@@ -19,6 +20,7 @@ export function SalesOperationsProvider({ children, enabled }: Readonly<{ childr
   const [data, setData] = useState<SalesOperations | null>(null);
   const [loading, setLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
   const activeRequest = useRef<AbortController | null>(null);
 
   const refresh = useCallback(async (): Promise<boolean> => {
@@ -40,6 +42,7 @@ export function SalesOperationsProvider({ children, enabled }: Readonly<{ childr
       const next = parsed.data;
       if (controller.signal.aborted) return false;
       setData(next);
+      setLastUpdated(new Date().toISOString());
       setError(null);
       return true;
     } catch (error) {
@@ -84,7 +87,7 @@ export function SalesOperationsProvider({ children, enabled }: Readonly<{ childr
     } catch { return false; }
   }, [refresh]);
 
-  return <Context.Provider value={{ data, loading, error, refresh, complete, read }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ data, loading, error, lastUpdated, refresh, complete, read }}>{children}</Context.Provider>;
 }
 
 export function useSalesOperations() {
