@@ -85,15 +85,16 @@ export function ShipmentsSkeleton() {
   </div>;
 }
 
-/** Prepara las dos listas y conserva los avisos de consultas parciales. */
+/** Prepara las tres listas y conserva los avisos de consultas parciales. */
 export function DailyShipments({ data, error, loading = false, reload }: {
   data: ShipmentsData | null; error?: string; loading?: boolean; reload?: () => void;
 }) {
   const groups = data ? groupDispatchDays(data.shipments, data.today) : null;
   return (
-    <ShipmentTabs todayCount={groups?.today.length} tomorrowCount={groups?.tomorrow.length}
+    <ShipmentTabs todayCount={groups?.today.length} tomorrowCount={groups?.tomorrow.length} yesterdayCount={groups?.yesterday.length}
       today={groups ? <ShipmentList shipments={groups.today} /> : null}
       tomorrow={groups ? <ShipmentList shipments={groups.tomorrow} /> : null}
+      yesterday={groups ? <ShipmentList shipments={groups.yesterday} /> : null}
       loading={loading} onReload={reload} skeleton={<ShipmentsSkeleton />}>
       {error ? <p role="alert" className={local.warning}>{error}</p> : null}
       {data?.truncated || data?.unparsed ? <p role="alert" className={local.warning}>Consulta parcial: los totales pueden estar incompletos.</p> : null}

@@ -33,8 +33,8 @@
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .placeholder i { animation: none; } }
 @media (max-width: 600px) {
-  .tabs { width: 100%; }
-  .tabs button { flex: 1; padding: 10px 5px; gap: 4px; font-size: 12px; }
+  .tabs { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabs button { min-width: 0; padding: 10px 4px; gap: 4px; font-size: 12px; flex-wrap: wrap; }
   .tabs button svg { display: none; }
   .refresh { margin-inline-start: auto; }
 }
