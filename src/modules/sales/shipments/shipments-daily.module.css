@@ -107,3 +107,7 @@
 .demoSection { display: grid; gap: 12px; }
 .demoBanner { display: grid; gap: 4px; padding: 10px 12px; border: 1px dashed #c6a15d; border-radius: 9px; background: #fffaf0; color: #79541f; font-size: 12px; }
 .demoBanner small { font-size: 12px; }
+
+/* Los checks de cada unidad se muestran debajo de su producto, con área táctil cómoda. */
+.preparationControl .preparationCheck { font-size: 12px; padding-inline: 0; min-height: 44px; }
+.preparationControl { border-top-color: #e4e4e4; }

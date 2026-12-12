@@ -8,6 +8,7 @@ import { ShipmentPreparationProvider, ShipmentPreparationStatus, ShipmentPrepara
 import local from "./shipments-daily.module.css";
 import { demoShipments } from "./shipments-demo";
 import { argentinaOrderDay } from "../operations/sales-operations.model";
+import { preparationUnitKeys } from "./shipment-preparation.model";
 
 type IconName = "calendar" | "clock" | "package" | "refresh";
 
@@ -35,11 +36,11 @@ function formatDeadline(value: string | null) {
 }
 
 /** Muestra el envío y los controles internos de preparación de pedidos activos. */
-function ShipmentCard({ shipment, now, preparationUnavailable }: { shipment: Shipment; now: string; preparationUnavailable: boolean }) {
+function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation = false }: { shipment: Shipment; now: string; preparationUnavailable: boolean; allowPreparation?: boolean }) {
   const late = isLateShipment(shipment, now);
-  const canPrepare = !["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage) &&
+  const canPrepare = allowPreparation && !["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage) &&
     ["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "") && shipment.logistic !== "fulfillment";
-  const activeOrders = shipment.orders.filter(order => !order.cancelled);
+  const activeOrders = shipment.orders.filter(order => !order.cancelled).map(order => ({ orderId: order.orderId, completedAt: order.completedAt, unitKeys: order.lines.flatMap(preparationUnitKeys) }));
   return (
     <article className={styles.orderCard + " " + local.shipmentCard} data-late={late}>
       <div className={styles.orderTop}>
@@ -51,7 +52,7 @@ function ShipmentCard({ shipment, now, preparationUnavailable }: { shipment: Shi
         <span className={local.status} data-late={late}>{late ? "Despacho atrasado" : shippingStatus(shipment)}</span>
       </div>
       <div className={local.deadline} data-late={late}><ShipmentIcon name="clock" /><span>Despachar hasta <strong>{formatDeadline(shipment.deadline)}</strong></span></div>
-      {canPrepare && !preparationUnavailable ? <ShipmentPreparationStatus orders={activeOrders.map(({ orderId, completedAt }) => ({ orderId, completedAt }))} /> : null}
+      {canPrepare && !preparationUnavailable ? <ShipmentPreparationStatus orders={activeOrders} /> : null}
       {shipment.orders.map(order => (
         <section key={order.orderId} className={local.order}>
           <div className={styles.orderTop}>
@@ -66,10 +67,10 @@ function ShipmentCard({ shipment, now, preparationUnavailable }: { shipment: Shi
                 <strong>{line.title}</strong>
                 <small>{[line.color, line.size, line.sku].filter(Boolean).join(" · ") || "Sin atributos informados"}</small>
                 <strong>{line.quantity} {line.quantity === 1 ? "unidad" : "unidades"}</strong>
+                {canPrepare && !order.cancelled ? <ShipmentPreparationCheck order={{ orderId: order.orderId, completedAt: order.completedAt, unitKeys: order.lines.flatMap(preparationUnitKeys) }} units={preparationUnitKeys(line)} disabled={preparationUnavailable} /> : null}
               </div>
             </div>
           ))}
-          {canPrepare && !order.cancelled && order.lines.length > 0 ? <ShipmentPreparationCheck order={{ orderId: order.orderId, completedAt: order.completedAt }} lines={order.lines.length} disabled={preparationUnavailable} /> : null}
         </section>
       ))}
     </article>
@@ -77,7 +78,7 @@ function ShipmentCard({ shipment, now, preparationUnavailable }: { shipment: Shi
 }
 
 /** Renderiza el estado vacío o las tarjetas del día seleccionado. */
-function ShipmentList({ shipments, now, preparationUnavailable }: { shipments: readonly Shipment[]; now: string; preparationUnavailable: boolean }) {
+function ShipmentList({ shipments, now, preparationUnavailable, allowPreparation = false }: { shipments: readonly Shipment[]; now: string; preparationUnavailable: boolean; allowPreparation?: boolean }) {
   if (!shipments.length) return (
     <div className={local.empty}>
       <span className={local.emptyIcon}><ShipmentIcon name="package" /></span>
@@ -85,7 +86,7 @@ function ShipmentList({ shipments, now, preparationUnavailable }: { shipments: r
       <span>No se informaron despachos para este día.</span>
     </div>
   );
-  return <div className={styles.orderList}>{shipments.map(shipment => <ShipmentCard key={shipment.key} shipment={shipment} now={now} preparationUnavailable={preparationUnavailable} />)}</div>;
+  return <div className={styles.orderList}>{shipments.map(shipment => <ShipmentCard key={shipment.key} shipment={shipment} now={now} preparationUnavailable={preparationUnavailable} allowPreparation={allowPreparation} />)}</div>;
 }
 
 /** Presenta los próximos envíos con un divisor por día, sin duplicar mañana. */
@@ -113,10 +114,10 @@ export function DailyShipments({ data, error, loading = false, reload }: {
         {demos.length ? <section className={local.demoSection} aria-label="Envíos ficticios de prueba">
           <div className={local.demoBanner}><strong>PRUEBA · {demos.length} envíos ficticios</strong><small>Solo frontend. No cuentan como envíos reales ni guardan cambios en Mercado Libre.</small></div>
           <ShipmentPreparationProvider snapshot="demo" demo>
-            <ShipmentList shipments={demos} now={now} preparationUnavailable={false} />
+            <ShipmentList shipments={demos} now={now} preparationUnavailable={false} allowPreparation />
           </ShipmentPreparationProvider>
         </section> : null}
-        {groups ? <ShipmentList shipments={groups.today} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
+        {groups ? <ShipmentList shipments={groups.today} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} allowPreparation /> : null}
       </>}
       tomorrow={groups ? <ShipmentList shipments={groups.tomorrow} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
       yesterday={groups ? <ShipmentList shipments={groups.yesterday} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
