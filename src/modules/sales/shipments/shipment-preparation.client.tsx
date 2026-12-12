@@ -85,7 +85,7 @@ export function ShipmentPreparationCheck({ order, lines, disabled }: { order: Or
     <label className={local.preparationCheck} data-checked={checked}>
       <input type="checkbox" checked={checked} disabled={disabled || busy}
         onChange={event => void toggle(order, event.target.checked)} />
-      <span>{busy ? "Guardando…" : checked ? "Preparación confirmada" : lines === 1 ? "Marcar producto preparado" : "Marcar todo el pedido preparado"}</span>
+      <span>{busy ? "Guardando…" : lines === 1 ? "Producto finalizado" : "Pedido finalizado"}</span>
     </label>
     {lines > 1 ? <small>Este check incluye todas las prendas del pedido.</small> : null}
     {failed(order.orderId) ? <small role="alert" className={local.preparationError}>No se guardó el cambio. Reintentá.</small> : null}
