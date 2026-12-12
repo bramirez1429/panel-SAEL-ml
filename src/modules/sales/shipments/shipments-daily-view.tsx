@@ -3,6 +3,7 @@ import styles from "../operations/sales-operations.module.css";
 import { groupDispatchDays, groupUpcomingShipments, isLateShipment } from "./shipments-daily";
 import { logisticsLabel, shippingStatus, type Shipment, type ShipmentsData } from "./shipments.model";
 import { ShipmentTabs } from "./shipments-tabs.client";
+import { ShipmentsSkeleton } from "./shipments-skeleton";
 import local from "./shipments-daily.module.css";
 
 type IconName = "calendar" | "clock" | "package" | "refresh";
@@ -88,13 +89,6 @@ function UpcomingShipments({ shipments, now }: { shipments: readonly Shipment[];
       <ShipmentList shipments={group} now={now} />
     </section>
   ))}</div>;
-}
-
-/** Skeleton accesible para la consulta inicial y las actualizaciones. */
-export function ShipmentsSkeleton() {
-  return <div className={local.skeleton} role="status" aria-label="Cargando envíos" aria-busy="true">
-    {[0, 1, 2].map(index => <div key={index} className={local.placeholder}><i /><div><i /><i /><i /></div></div>)}
-  </div>;
 }
 
 /** Prepara las cuatro listas y conserva los avisos de consultas parciales. */

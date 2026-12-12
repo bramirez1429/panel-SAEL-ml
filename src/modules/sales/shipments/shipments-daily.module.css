@@ -57,3 +57,29 @@
 .photoEmpty { display: grid; gap: 4px; place-items: center; }
 .photoRetry { border: 0; background: none; color: #3159aa; font: inherit; text-decoration: underline; cursor: pointer; padding: 2px; }
 @media (prefers-reduced-motion: reduce) { .photoSkeleton { animation: none; } }
+
+/* El marco del listado y los controles conservan su tamaño durante la carga. */
+.listFrame { display: grid; gap: 14px; min-width: 0; padding: clamp(10px, 2vw, 16px); border: 1px solid #e5ebf4; border-radius: 15px; background: #fafbfd; }
+.listHeading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid #e5ebf4; color: #405575; font-size: 13px; }
+.listHeading small { color: #697a95; font-size: 12px; }
+.refresh { min-width: 138px; }
+.tabs button:disabled { cursor: wait; }
+.skeletonCount, .skeletonTotal, .skeletonCards .skeletonIcon, .skeletonCards .skeletonIdentity, .skeletonCards .skeletonStatus, .skeletonCards .skeletonClock, .skeletonCards .skeletonDeadline, .skeletonCards .skeletonPurchase, .skeletonCards .skeletonPhoto, .skeletonText span {
+  display: block; border-radius: 7px; background: linear-gradient(90deg,#e9eef5 25%,#f8fafc 50%,#e9eef5 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite linear;
+}
+.tabs b.skeletonCount { width: 22px; height: 16px; padding: 0; background: linear-gradient(90deg,#e9eef5 25%,#f8fafc 50%,#e9eef5 75%); background-size: 200% 100%; }
+.skeletonTotal { width: 62px; height: 14px; }
+.skeletonIcon { width: 36px; height: 36px; }
+.skeletonIdentity { width: clamp(70px, 18vw, 150px); height: 13px; }
+.skeletonStatus { width: 90px; height: 24px; }
+.skeletonClock { width: 19px; height: 19px; flex-shrink: 0; }
+.skeletonDeadline { width: min(65%, 245px); height: 13px; }
+.skeletonPurchase { width: 104px; height: 12px; }
+.skeletonPhoto { width: 68px; height: 78px; flex: 0 0 68px; }
+.skeletonText { display: grid; align-content: center; gap: 9px; flex: 1; min-width: 0; }
+.skeletonText span { width: 85%; height: 13px; }
+.skeletonText span:nth-child(2) { width: 62%; height: 11px; }
+.skeletonText span:nth-child(3) { width: 30%; height: 11px; }
+@media (prefers-reduced-motion: reduce) {
+  .skeletonCards span, .tabs b.skeletonCount, .skeletonTotal { animation: none; }
+}

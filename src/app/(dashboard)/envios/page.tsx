@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import { ShipmentsSection } from "@/modules/sales/shipments/shipments-section.server";
-import { ShipmentsSkeleton } from "@/modules/sales/shipments/shipments-daily-view";
+import { ShipmentsInitialSkeleton } from "@/modules/sales/shipments/shipments-skeleton";
 import styles from "@/modules/sales/operations/sales-operations.module.css";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default function ShipmentsPage() {
             <p>Organizá tus despachos según la fecha indicada por Mercado Libre.</p>
           </div>
         </header>
-        <Suspense fallback={<ShipmentsSkeleton />}>
+        <Suspense fallback={<ShipmentsInitialSkeleton />}>
           <ShipmentsSection />
         </Suspense>
       </section>
