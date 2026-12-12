@@ -9,7 +9,7 @@ type Props = { src: string | null; title: string; itemId: string | null; variati
 
 /** Carga una foto a la vez, prueba alternativas y conserva el zoom de Ant Design. */
 export function ShipmentPhoto({ src, title, itemId, variationId }: Props) {
-  const [candidates, setCandidates] = useState<string[]>(() => src?.startsWith("https://") ? [src] : []);
+  const [candidates, setCandidates] = useState<string[]>(() => src && (src.startsWith("https://") || src === "/shipments-demo.svg") ? [src] : []);
   const [index, setIndex] = useState(0);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [lookupDone, setLookupDone] = useState(false);

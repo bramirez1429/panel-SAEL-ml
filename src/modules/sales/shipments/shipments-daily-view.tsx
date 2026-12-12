@@ -6,6 +6,8 @@ import { ShipmentTabs } from "./shipments-tabs.client";
 import { ShipmentsSkeleton } from "./shipments-skeleton";
 import { ShipmentPreparationProvider, ShipmentPreparationStatus, ShipmentPreparationCheck } from "./shipment-preparation.client";
 import local from "./shipments-daily.module.css";
+import { demoShipments } from "./shipments-demo";
+import { argentinaOrderDay } from "../operations/sales-operations.model";
 
 type IconName = "calendar" | "clock" | "package" | "refresh";
 
@@ -102,10 +104,20 @@ export function DailyShipments({ data, error, loading = false, reload }: {
   data: ShipmentsData | null; error?: string; loading?: boolean; reload?: () => void;
 }) {
   const groups = data ? groupDispatchDays(data.shipments, data.today) : null;
+  const now = data?.fetchedAt ?? new Date().toISOString();
+  const demos = demoShipments(data?.today ?? argentinaOrderDay(now));
   return (
     <ShipmentPreparationProvider snapshot={data?.fetchedAt ?? ""}>
     <ShipmentTabs todayCount={groups?.today.length} tomorrowCount={groups?.tomorrow.length} yesterdayCount={groups?.yesterday.length} upcomingCount={groups?.upcoming.length}
-      today={groups ? <ShipmentList shipments={groups.today} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
+      today={<>
+        {demos.length ? <section className={local.demoSection} aria-label="Envíos ficticios de prueba">
+          <div className={local.demoBanner}><strong>PRUEBA · {demos.length} envíos ficticios</strong><small>Solo frontend. No cuentan como envíos reales ni guardan cambios en Mercado Libre.</small></div>
+          <ShipmentPreparationProvider snapshot="demo" demo>
+            <ShipmentList shipments={demos} now={now} preparationUnavailable={false} />
+          </ShipmentPreparationProvider>
+        </section> : null}
+        {groups ? <ShipmentList shipments={groups.today} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
+      </>}
       tomorrow={groups ? <ShipmentList shipments={groups.tomorrow} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
       yesterday={groups ? <ShipmentList shipments={groups.yesterday} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
       upcoming={groups ? <UpcomingShipments shipments={groups.upcoming} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}

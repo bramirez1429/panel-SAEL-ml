@@ -1,0 +1,58 @@
+{
+  "enabled": true,
+  "shipments": [
+    {
+      "id": "DEMO-01",
+      "time": "10:00",
+      "logistic": "self_service",
+      "orders": [
+        {
+          "id": "DEMO-01-A",
+          "prepared": false,
+          "product": "Remera Animal Print",
+          "color": "Blanco",
+          "size": "M",
+          "quantity": 1
+        }
+      ]
+    },
+    {
+      "id": "DEMO-02",
+      "time": "17:00",
+      "logistic": "drop_off",
+      "orders": [
+        {
+          "id": "DEMO-02-A",
+          "prepared": true,
+          "product": "Remera Cherry",
+          "color": "Negro",
+          "size": "L",
+          "quantity": 1
+        },
+        {
+          "id": "DEMO-02-B",
+          "prepared": false,
+          "product": "Remera Good Vibes",
+          "color": "Rosa",
+          "size": "XL",
+          "quantity": 2
+        }
+      ]
+    },
+    {
+      "id": "DEMO-03",
+      "time": "19:00",
+      "logistic": "self_service",
+      "orders": [
+        {
+          "id": "DEMO-03-A",
+          "prepared": true,
+          "product": "Remera Miami",
+          "color": "Bordó",
+          "size": "S",
+          "quantity": 1
+        }
+      ]
+    }
+  ]
+}

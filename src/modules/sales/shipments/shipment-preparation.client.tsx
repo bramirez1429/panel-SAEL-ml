@@ -14,14 +14,19 @@ type ContextValue = {
 const Context = createContext<ContextValue | null>(null);
 
 /** Conserva los cambios confirmados entre solapas hasta la próxima consulta SSR. */
-export function ShipmentPreparationProvider({ children, snapshot }: { children: ReactNode; snapshot: string }) {
+export function ShipmentPreparationProvider({ children, snapshot, demo = false }: { children: ReactNode; snapshot: string; demo?: boolean }) {
   const [overrides, setOverrides] = useState<Record<string, Override>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, boolean>>({});
 
   /** Guarda la preparación interna con el endpoint existente, sin modificar Mercado Libre. */
   async function toggle(order: Order, value: boolean) {
-    if (busy[order.orderId]) return;
+    if (demo) {
+      // Las pruebas solo cambian estado local: jamás llaman al backend.
+      if (order.orderId.startsWith("DEMO-")) setOverrides(previous => ({ ...previous, [order.orderId]: { snapshot, completed: value } }));
+      return;
+    }
+    if (!/^[1-9]\d{0,39}$/.test(order.orderId) || busy[order.orderId]) return;
     setBusy(previous => ({ ...previous, [order.orderId]: true }));
     setErrors(previous => ({ ...previous, [order.orderId]: false }));
     try {

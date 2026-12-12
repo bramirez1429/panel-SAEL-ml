@@ -102,3 +102,8 @@
   .shipmentsPanel, .listFrame, .shipmentCard, .order { border-width: 1px; box-shadow: 0 0 0 .5px #e4e4e4; }
   .shipmentCard[data-late="true"] { box-shadow: 0 0 0 1px #d9344520; }
 }
+
+/* Módulo temporal de pruebas, separado de los pedidos reales. */
+.demoSection { display: grid; gap: 12px; }
+.demoBanner { display: grid; gap: 4px; padding: 10px 12px; border: 1px dashed #c6a15d; border-radius: 9px; background: #fffaf0; color: #79541f; font-size: 12px; }
+.demoBanner small { font-size: 12px; }
