@@ -1,3 +1,28 @@
-import { ShipmentsWorkspace } from "@/modules/sales/shipments/shipments-workspace.client";
+import { Suspense } from "react";
+
+import { ShipmentsSection } from "@/modules/sales/shipments/shipments-section.server";
+import { ShipmentsSkeleton } from "@/modules/sales/shipments/shipments-daily-view";
+import styles from "@/modules/sales/operations/sales-operations.module.css";
+
 export const dynamic = "force-dynamic";
-export default function ShipmentsPage() { return <ShipmentsWorkspace />; }
+export const maxDuration = 60;
+
+/** Presenta el marco de la página y transmite el contenido cuando está listo. */
+export default function ShipmentsPage() {
+  return (
+    <main className={styles.workspace} data-dashboard-full-width="true">
+      <section className={styles.panel}>
+        <header className={styles.heading}>
+          <div>
+            <span className={styles.eyebrow}>MERCADO LIBRE</span>
+            <h2>Envíos</h2>
+            <p>Organizá tus despachos según la fecha indicada por Mercado Libre.</p>
+          </div>
+        </header>
+        <Suspense fallback={<ShipmentsSkeleton />}>
+          <ShipmentsSection />
+        </Suspense>
+      </section>
+    </main>
+  );
+}
