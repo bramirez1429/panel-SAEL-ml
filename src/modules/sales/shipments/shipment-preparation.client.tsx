@@ -44,8 +44,10 @@ export function ShipmentPreparationProvider({ children, snapshot, demo = false }
   }
 
   return <Context.Provider value={{
-    completed: order => overrides[order.orderId]?.snapshot === snapshot
-      ? overrides[order.orderId].completed : Boolean(order.completedAt),
+    completed: order => {
+      const override = overrides[order.orderId];
+      return override && override.snapshot === snapshot ? override.completed : Boolean(order.completedAt);
+    },
     saving: id => Boolean(busy[id]),
     failed: id => Boolean(errors[id]),
     toggle,
