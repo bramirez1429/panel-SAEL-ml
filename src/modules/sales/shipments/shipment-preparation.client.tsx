@@ -13,17 +13,17 @@ type ContextValue = {
 const Context = createContext<ContextValue | null>(null);
 
 /** Mantiene los checks parciales en el frontend; el backend guarda pedidos completos. */
-export function ShipmentPreparationProvider({ children, snapshot, demo = false }: { children: ReactNode; snapshot: string; demo?: boolean }) {
+export function ShipmentPreparationProvider({ children, snapshot }: { children: ReactNode; snapshot: string }) {
   const [overrides, setOverrides] = useState<Record<string, PreparationOverride>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, boolean>>({});
   const latest = useRef<Record<string, PreparationOverride>>({});
   const locks = useRef(new Set<string>());
 
-  /** Persiste únicamente la transición del pedido completo; los datos demo no llaman a la API. */
+  /** Persiste únicamente la transición del pedido completo. */
   async function toggle(order: PreparationOrder, unit: string, value: boolean) {
     if (locks.current.has(order.orderId) || !order.unitKeys.includes(unit)) return;
-    if (demo ? !order.orderId.startsWith("DEMO-") : !/^[1-9]\d{0,39}$/.test(order.orderId)) return;
+    if (!/^[1-9]\d{0,39}$/.test(order.orderId)) return;
     const before = preparedUnits(order, latest.current[order.orderId], snapshot);
     const after = togglePreparedUnit(order, before, unit, value);
     const wasComplete = allUnitsPrepared(order, before);
@@ -34,7 +34,7 @@ export function ShipmentPreparationProvider({ children, snapshot, demo = false }
       setOverrides(next);
     };
     setErrors(previous => ({ ...previous, [order.orderId]: false }));
-    if (demo || wasComplete === isComplete) { saveLocal(); return; }
+    if (wasComplete === isComplete) { saveLocal(); return; }
     locks.current.add(order.orderId);
     setBusy(previous => ({ ...previous, [order.orderId]: true }));
     try {
