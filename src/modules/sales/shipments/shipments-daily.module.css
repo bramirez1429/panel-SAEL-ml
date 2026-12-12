@@ -33,8 +33,21 @@
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @media (prefers-reduced-motion: reduce) { .placeholder i { animation: none; } }
 @media (max-width: 600px) {
-  .tabs { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tabs { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tabs button { min-width: 0; padding: 10px 4px; gap: 4px; font-size: 12px; flex-wrap: wrap; }
   .tabs button svg { display: none; }
   .refresh { margin-inline-start: auto; }
 }
+
+.shipmentCard[data-late="true"] { border: 1px solid #d93445; box-shadow: 0 0 0 1px #d9344520; }
+.status[data-late="true"], .deadline[data-late="true"] { background: #fff0f1; color: #b42336; }
+.futureGroups, .futureGroup { display: grid; gap: 14px; min-width: 0; }
+.dateDivider { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; color: #3159aa; font-size: 14px; text-transform: capitalize; }
+.dateDivider::after { content: ""; flex: 1; height: 1px; background: #dce4f0; }
+.dateDivider small { color: #697a95; font-weight: 500; }
+.photoZoom { width: 68px; height: 78px; flex: 0 0 68px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; border: 1px solid #e5ebf4; background: #f6f8fb; color: #697a95; }
+.photoZoom :global(.ant-image) { display: block; width: 100%; height: 100%; }
+.photoZoom :global(.ant-image-img) { object-fit: contain; height: 100%; }
+.photoEmpty { font-size: 10px; text-align: center; padding: 5px; }
+.warning summary, .notice summary { cursor: pointer; }
+.tabs { flex-wrap: wrap; }

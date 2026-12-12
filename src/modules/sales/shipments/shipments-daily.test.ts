@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dispatchDay, groupDispatchDays, nextDispatchDay, previousDispatchDay } from "./shipments-daily";
+import { dispatchDay, groupDispatchDays, groupUpcomingShipments, isLateShipment, nextDispatchDay, previousDispatchDay } from "./shipments-daily";
 import type { Shipment } from "./shipments.model";
 
 /** Genera un envío mínimo para comprobar la clasificación de plazos. */
@@ -31,6 +31,14 @@ describe("dispatch days", () => {
     const future = shipment("5", "2026-12-14T15:00:00Z", "UPCOMING");
     const missing = shipment("6", null);
     expect(groupDispatchDays([finished, tomorrow, old, future, missing, today, dispatched, older], "2026-12-12"))
-      .toEqual({ today: [today, finished], tomorrow: [tomorrow], yesterday: [old, dispatched], missing: 1 });
+      .toEqual({ today: [today, finished], tomorrow: [tomorrow], yesterday: [old, dispatched], upcoming: [future], missing: [missing] });
+  });
+  it("agrupa fechas futuras y marca solo envíos pendientes vencidos", () => {
+    const late = shipment("1", "2026-12-11T20:00:00Z", "OVERDUE");
+    expect(isLateShipment(late, "2026-12-12T15:00:00Z")).toBe(true);
+    expect(isLateShipment({ ...late, stage: "TRANSIT", status: "shipped" }, "2026-12-12T15:00:00Z")).toBe(false);
+    expect(isLateShipment({ ...late, stage: "FINISHED", status: "cancelled" }, "2026-12-12T15:00:00Z")).toBe(false);
+    const a = shipment("2", "2026-12-14T20:00:00Z"), b = shipment("3", "2026-12-15T20:00:00Z");
+    expect(groupUpcomingShipments([b, a])).toEqual([["2026-12-14", [a]], ["2026-12-15", [b]]]);
   });
 });

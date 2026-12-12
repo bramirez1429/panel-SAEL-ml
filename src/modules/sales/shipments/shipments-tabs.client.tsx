@@ -4,24 +4,25 @@ import { useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import local from "./shipments-daily.module.css";
 
-type Day = "today" | "tomorrow" | "yesterday";
+type Day = "today" | "tomorrow" | "yesterday" | "upcoming";
 type Props = {
-  today: ReactNode; tomorrow: ReactNode; yesterday: ReactNode;
-  todayCount?: number; tomorrowCount?: number; yesterdayCount?: number;
+  today: ReactNode; tomorrow: ReactNode; yesterday: ReactNode; upcoming: ReactNode;
+  todayCount?: number; tomorrowCount?: number; yesterdayCount?: number; upcomingCount?: number;
   children?: ReactNode; skeleton: ReactNode; loading: boolean; onReload?: () => void;
 };
 
 /** Alterna vistas ya renderizadas y solicita datos nuevos solo al actualizar. */
-export function ShipmentTabs({ today, tomorrow, yesterday, todayCount, tomorrowCount, yesterdayCount, children, skeleton, loading, onReload }: Props) {
+export function ShipmentTabs({ today, tomorrow, yesterday, upcoming, todayCount, tomorrowCount, yesterdayCount, upcomingCount, children, skeleton, loading, onReload }: Props) {
   const [day, setDay] = useState<Day>("today");
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const busy = loading || pending;
-  const panels = { today, tomorrow, yesterday };
+  const panels = { today, tomorrow, yesterday, upcoming };
   const tabs = [
     { day: "today", label: "Envíos de hoy", count: todayCount, arrow: "" },
     { day: "tomorrow", label: "Envíos de mañana", count: tomorrowCount, arrow: "m5 10h6m-3-3 3 3-3 3" },
     { day: "yesterday", label: "Envíos de ayer", count: yesterdayCount, arrow: "m11 10H5m3-3-3 3 3 3" },
+    { day: "upcoming", label: "Próximos envíos", count: upcomingCount, arrow: "m5 10h6m-3-3 3 3-3 3" },
   ] as const;
 
   /** Conserva el endpoint cliente para la renovación de sesión cuando corresponda. */
