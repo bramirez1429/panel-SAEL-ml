@@ -52,7 +52,8 @@ function ShipmentCard({ shipment, now }: { shipment: Shipment; now: string }) {
           </div>
           {order.lines.map(line => (
             <div key={line.key} className={styles.line}>
-              <ShipmentPhoto src={line.imageUrl} title={line.title} />
+              <ShipmentPhoto key={line.key + ":" + (line.imageUrl ?? "")} src={line.imageUrl} title={line.title}
+                itemId={line.itemId} variationId={line.variationId} />
               <div className={styles.lineInfo}>
                 <strong>{line.title}</strong>
                 <small>{[line.color, line.size, line.sku].filter(Boolean).join(" · ") || "Sin atributos informados"}</small>

@@ -51,3 +51,9 @@
 .photoEmpty { font-size: 10px; text-align: center; padding: 5px; }
 .warning summary, .notice summary { cursor: pointer; }
 .tabs { flex-wrap: wrap; }
+
+.photoZoom { position: relative; }
+.photoSkeleton { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg,#edf1f7 25%,#f8fafc 50%,#edf1f7 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite linear; }
+.photoEmpty { display: grid; gap: 4px; place-items: center; }
+.photoRetry { border: 0; background: none; color: #3159aa; font: inherit; text-decoration: underline; cursor: pointer; padding: 2px; }
+@media (prefers-reduced-motion: reduce) { .photoSkeleton { animation: none; } }
