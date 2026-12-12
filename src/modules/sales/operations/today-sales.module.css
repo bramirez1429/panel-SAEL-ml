@@ -1,0 +1,7 @@
+.metrics { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.noticeList { display: grid; gap: 8px; max-height: min(55dvh, 440px); overflow-y: auto; overscroll-behavior: contain; }
+.bell { min-width: 40px; min-height: 44px; }
+@media (max-width: 420px) {
+  .metrics { gap: 8px; }
+  .bell { min-width: 38px; padding-inline: 4px; }
+}

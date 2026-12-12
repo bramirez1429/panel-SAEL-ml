@@ -6,7 +6,8 @@ import { BackendStatusView } from "@/modules/backend-status/presentation/backend
 import { DashboardTasks } from "@/modules/dashboard-tasks/presentation/dashboard-tasks.client";
 import { AppError } from "@/shared/errors/app-error";
 import styles from "./dashboard.module.css";
-import { SalesHomeSummary } from "@/modules/sales/operations/sales-operations-view.client";
+import { TodaySalesSummary } from "@/modules/sales/operations/today-sales-view.client";
+import { ShippingTruckIcon } from "@/shared/ui/dashboard-shell/shipping-truck-icon";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export default async function DashboardPage() {
 
   return (
     <div className={styles.page}>
-      <SalesHomeSummary />
+      <TodaySalesSummary />
       <Link href="/calculadora-precios" className={styles.calculatorCard}>
         <span className={styles.calculatorIcon} aria-hidden="true">
           ▦
@@ -61,6 +62,15 @@ export default async function DashboardPage() {
         <span className={styles.calculatorText}>
           <strong>Precio de envíos</strong>
           <span>Tarifario de envíos Flex por cordón y localidad.</span>
+        </span>
+        <span className={styles.calculatorArrow} aria-hidden="true">→</span>
+      </Link>
+
+      <Link href="/envios" className={styles.calculatorCard}>
+        <span className={styles.calculatorIcon}><ShippingTruckIcon size={24} /></span>
+        <span className={styles.calculatorText}>
+          <strong>Envíos</strong>
+          <span>Consultá los despachos de hoy, mañana, ayer y próximos días.</span>
         </span>
         <span className={styles.calculatorArrow} aria-hidden="true">→</span>
       </Link>

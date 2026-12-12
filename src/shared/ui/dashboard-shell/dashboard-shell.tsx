@@ -9,7 +9,9 @@ import {
 } from "./dashboard-navigation.client";
 import { DashboardHeaderTitle } from "./dashboard-header-title.client";
 import { SalesOperationsProvider } from "@/modules/sales/operations/sales-operations-provider.client";
-import { SalesNotifications } from "@/modules/sales/operations/sales-operations-view.client";
+import { TodaySalesProvider } from "@/modules/sales/operations/today-sales-provider.client";
+import { TodaySalesNotifications } from "@/modules/sales/operations/today-sales-view.client";
+import { ShippingTruckIcon } from "./shipping-truck-icon";
 import styles from "./dashboard-shell.module.css";
 
 type DashboardShellProps = Readonly<{
@@ -40,6 +42,7 @@ function Brand() {
 export function DashboardShell({ children, logoutAction, currentUser }: DashboardShellProps) {
   return (
     <SalesOperationsProvider enabled={Boolean(currentUser)}>
+    <TodaySalesProvider enabled={Boolean(currentUser)}>
     <div className={styles.shell}>
       <aside className={styles.sidebar}>
         <Link
@@ -76,7 +79,10 @@ export function DashboardShell({ children, logoutAction, currentUser }: Dashboar
         <DashboardHeaderTitle />
         {currentUser ? (
           <div className={styles.currentUser} aria-label={`Usuario autenticado: ${getCurrentUserLabel(currentUser)}`}>
-            <SalesNotifications />
+            <Link href="/envios" className={styles.shippingShortcut} aria-label="Ir a Envíos" title="Envíos">
+              <ShippingTruckIcon />
+            </Link>
+            <TodaySalesNotifications />
             <span className={styles.currentUserAvatar} aria-hidden="true">{getCurrentUserInitial(currentUser)}</span>
             <span className={styles.currentUserName}>{getCurrentUserLabel(currentUser)}</span>
           </div>
@@ -88,6 +94,7 @@ export function DashboardShell({ children, logoutAction, currentUser }: Dashboar
         <PageContainer className={styles.main}>{children}</PageContainer>
       </div>
     </div>
+    </TodaySalesProvider>
     </SalesOperationsProvider>
   );
 }

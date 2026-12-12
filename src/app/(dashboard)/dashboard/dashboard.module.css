@@ -125,3 +125,10 @@
 @media (prefers-reduced-motion: reduce) {
   .calculatorCard { transition: none; }
 }
+
+/* Prioriza el ancho disponible y los controles táctiles en pantallas chicas. */
+@media (max-width: 540px) {
+  .page { gap: 12px; padding-bottom: 20px; }
+  .calculatorCard { gap: 12px; min-height: 88px; padding: 14px 12px; }
+  .calculatorText strong { overflow-wrap: anywhere; }
+}

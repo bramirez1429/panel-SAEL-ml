@@ -163,11 +163,11 @@ function OrderCard({ order, initialOpen = false }: Readonly<{ order: SaleOrder; 
 }
 
 type Filter = "ALL" | SaleOrder["status"];
-export function SalesWorkspace({ focusOrder }: Readonly<{ focusOrder?: string }>) {
+export function SalesWorkspace({ focusOrder, initialPeriod, initialChannel }: Readonly<{ focusOrder?: string; initialPeriod?: SalesPeriod; initialChannel?: SalesChannelFilter }>) {
   const { data, error, loading, refresh } = useSalesOperations();
   const [filter, setFilter] = useState<Filter>("ALL");
-  const [channel, setChannel] = useState<SalesChannelFilter>("ALL");
-  const [period, setPeriod] = useState<SalesPeriod>(focusOrder ? "month" : "week");
+  const [channel, setChannel] = useState<SalesChannelFilter>(initialChannel ?? "ALL");
+  const [period, setPeriod] = useState<SalesPeriod>(initialPeriod ?? (focusOrder ? "month" : "week"));
   const [search, setSearch] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [syncNotice, setSyncNotice] = useState<{ type: "success" | "warning" | "error"; message: string } | null>(null);
