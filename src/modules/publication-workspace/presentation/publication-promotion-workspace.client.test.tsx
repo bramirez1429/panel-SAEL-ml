@@ -122,6 +122,18 @@ describe("PublicationPromotionWorkspace", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it("muestra un solo indicador y permite limpiar una búsqueda en curso", async () => {
+    const user = userEvent.setup();
+    const onSearch = vi.fn().mockImplementation(() => new Promise(() => {}));
+    renderWorkspace(onSearch, vi.fn());
+    await user.type(screen.getByRole("searchbox", { name: "Buscar publicación" }), "456{Enter}");
+    expect(screen.getAllByText("Consultando publicación…")).toHaveLength(1);
+    expect(screen.queryByText("Búsqueda por familia")).not.toBeInTheDocument();
+    expect(onSearch).toHaveBeenCalledTimes(1);
+    await user.clear(screen.getByRole("searchbox", { name: "Buscar publicación" }));
+    expect(screen.getByText("Buscá una publicación para comenzar.")).toBeInTheDocument();
+  });
+
   it("no hace requests con una búsqueda vacía", async () => {
     const user = userEvent.setup();
     const onSearch = vi.fn();

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightOutlined, CheckOutlined, EditOutlined, LoadingOutlined, PictureOutlined, SearchOutlined } from "@ant-design/icons";
+import { ArrowRightOutlined, CheckOutlined, EditOutlined, PictureOutlined, SearchOutlined } from "@ant-design/icons";
 import { Button, Card, Divider, Image, Input, InputNumber, List, Modal, Progress, Space, Tabs, Typography, message, type InputRef } from "antd";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -45,6 +45,7 @@ import {
 import { PublicationWorkspacePromotions, withAccurateWorkspaceColor } from "./publication-workspace-promotions.client";
 import { PublicationWorkspaceVariantGroup } from "./publication-workspace-variant-group.client";
 import styles from "./publication-promotion-workspace.module.css";
+import { withPublicationSearchTimeout } from "./publication-search-timeout";
 
 type Props = Readonly<{
   onSearch(term: string): Promise<PublicationWorkspaceSearchResult>;
@@ -74,6 +75,8 @@ export function PublicationPromotionWorkspace({
   const router = useRouter();
   const searchParams = useSearchParams();
   const hydratedSearchRef = useRef(false);
+  const lookupVersion = useRef(0);
+  const lookupActive = useRef(false);
   const selectionRequestRef = useRef<PublicationWorkspaceSelectionRequest | null>(null);
   const searchInputRef = useRef<InputRef>(null);
   const [query, setQuery] = useState("");
@@ -99,7 +102,7 @@ export function PublicationPromotionWorkspace({
 
   async function handleSearch(rawTerm: string) {
     const criteria = parsePublicationSearch(rawTerm);
-    if (!criteria) return;
+    if (!criteria || lookupActive.current) return;
 
     setQuery(criteria.value);
     replaceSearchQuery(criteria.value);
@@ -124,7 +127,10 @@ export function PublicationPromotionWorkspace({
 
   async function executeSearch(rawTerm: string) {
     const criteria = parsePublicationSearch(rawTerm);
-    if (!criteria) return;
+    if (!criteria || lookupActive.current) return;
+    const version = ++lookupVersion.current;
+    lookupActive.current = true;
+    selectionRequestRef.current = null;
 
     setViewState("searching");
     setLookupError(undefined);
@@ -132,7 +138,8 @@ export function PublicationPromotionWorkspace({
     setMatches([]);
 
     try {
-      const result = await onSearch(criteria.value);
+      const result = await withPublicationSearchTimeout(onSearch(criteria.value));
+      if (version !== lookupVersion.current) return;
       if (result.status === "error") { setLookupError(result.message); setViewState("error"); return; }
       if (result.items.length === 0) {
         setViewState("empty");
@@ -146,7 +153,7 @@ export function PublicationPromotionWorkspace({
         await loadSelection({
           familyId,
           itemIds: result.items.map(({ itemId }) => itemId),
-        });
+        }, version);
         return;
       }
       if (result.searchType === "TITLE" && result.items.length > 1) {
@@ -155,10 +162,14 @@ export function PublicationPromotionWorkspace({
         return;
       }
       const [firstItem] = result.items;
-      if (!firstItem) return;
-      await loadSelection({ itemId: firstItem.itemId });
-    } catch {
+      if (!firstItem) { setViewState("empty"); return; }
+      await loadSelection({ itemId: firstItem.itemId }, version);
+    } catch (error) {
+      if (version !== lookupVersion.current) return;
+      setLookupError(error instanceof Error && error.message.startsWith("La consulta está demorando") ? error.message : undefined);
       setViewState("error");
+    } finally {
+      if (version === lookupVersion.current) lookupActive.current = false;
     }
   }
 
@@ -178,19 +189,27 @@ export function PublicationPromotionWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function loadSelection(request: PublicationWorkspaceSelectionRequest) {
+  async function loadSelection(request: PublicationWorkspaceSelectionRequest, searchVersion?: number) {
+    if (searchVersion === undefined && lookupActive.current) return;
+    const version = searchVersion ?? ++lookupVersion.current;
+    lookupActive.current = true;
     selectionRequestRef.current = request;
     setLookupError(undefined);
     setViewState("searching");
     try {
-      const result = await onSelect(request);
+      const result = await withPublicationSearchTimeout(onSelect(request));
+      if (version !== lookupVersion.current) return;
       if (result.status === "error") { setLookupError(result.message); setViewState("error"); return; }
       setVisualOrder(createPublicationVisualOrder(selectionPublications(result.selection)));
       setSelection(result.selection);
       setMatches([]);
       setViewState("selected");
-    } catch {
+    } catch (error) {
+      if (version !== lookupVersion.current) return;
+      setLookupError(error instanceof Error && error.message.startsWith("La consulta está demorando") ? error.message : undefined);
       setViewState("error");
+    } finally {
+      if (version === lookupVersion.current) lookupActive.current = false;
     }
   }
 
@@ -246,7 +265,7 @@ export function PublicationPromotionWorkspace({
         </div> : null}
         {!isLanding ? (
           <div className={styles.searchContext} aria-live="polite">
-            {criteria ? searchTypeLabel(criteria.type) : "Búsqueda de publicaciones"}
+            {viewState === "searching" ? "Consultando publicación…" : criteria ? searchTypeLabel(criteria.type) : "Búsqueda de publicaciones"}
           </div>
         ) : null}
         <div className={styles.searchBox}>
@@ -261,6 +280,13 @@ export function PublicationPromotionWorkspace({
               setQuery(nextQuery);
 
               if (!nextQuery) {
+                ++lookupVersion.current;
+                lookupActive.current = false;
+                selectionRequestRef.current = null;
+                setSelection(null);
+                setMatches([]);
+                setLookupError(undefined);
+                setViewState("initial");
                 replaceSearchQuery(null);
               }
             }}
@@ -285,7 +311,7 @@ export function PublicationPromotionWorkspace({
             value={query}
           />
         </div>
-        {viewState !== "selected" ? (
+        {isLanding ? (
         <div className={styles.searchFooter}>
           <div className={styles.searchModes} aria-label="Tipos de búsqueda compatibles">
             <span className={styles.modesLabel}>BUSCÁ POR</span>
@@ -320,7 +346,6 @@ export function PublicationPromotionWorkspace({
       </div>
 
       {viewState === "initial" && <WorkspaceMessage state="initial">Buscá una publicación para comenzar.</WorkspaceMessage>}
-      {viewState === "searching" && <WorkspaceMessage state="searching">Consultando publicación...</WorkspaceMessage>}
       {viewState === "empty" && <WorkspaceMessage state="empty">No encontramos publicaciones.</WorkspaceMessage>}
       {viewState === "error" && <WorkspaceMessage state="error" errorDetail={lookupError}>No pudimos consultar la publicación.</WorkspaceMessage>}
       {viewState === "results" && <PublicationMatches items={matches} onSelect={(item) => loadSelection({ itemId: item.itemId })} />}
@@ -340,11 +365,11 @@ function WorkspaceMessage({
   children,
   state,
   errorDetail,
-}: React.PropsWithChildren<{ state: "initial" | "searching" | "empty" | "error"; errorDetail?: string }>) {
+}: React.PropsWithChildren<{ state: "initial" | "empty" | "error"; errorDetail?: string }>) {
   return (
-    <section className={styles.statePanel} aria-live="polite" aria-busy={state === "searching"}>
+    <section className={styles.statePanel} aria-live="polite">
       <span className={styles.stateIcon} aria-hidden="true">
-        {state === "searching" ? <LoadingOutlined spin /> : <SearchOutlined />}
+        <SearchOutlined />
       </span>
       <Typography.Text className={styles.emptyState}>{children}</Typography.Text>
       {state === "initial" ? (

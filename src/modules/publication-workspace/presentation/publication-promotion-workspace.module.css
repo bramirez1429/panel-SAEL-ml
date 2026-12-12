@@ -1406,3 +1406,6 @@
     font-size: 17px;
   }
 }
+
+/* Un único texto de contexto bajo el buscador, también durante la consulta. */
+.searchSectionResults .searchContext { grid-column: 1; grid-row: 2; margin-top: 8px; font-size: 12px; }
