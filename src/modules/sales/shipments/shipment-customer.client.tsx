@@ -47,8 +47,12 @@ function lookup(orderId: string) {
 export function ShipmentCustomer({ buyerName, buyerNickname, recipientName, orderId }: { buyerName: string; buyerNickname: string; recipientName: string | null; orderId: string | null }) {
   const [result, setResult] = useState<Result | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const initialName = buyerName.trim() || recipientName?.trim();
   const initialNickname = buyerNickname.trim();
+  const realName = (name: string | null | undefined, nickname: string | null | undefined) => {
+    const value = name?.trim();
+    return value && value.toLocaleLowerCase() !== nickname?.trim().toLocaleLowerCase() ? value : undefined;
+  };
+  const initialName = realName(buyerName, initialNickname) || realName(recipientName, initialNickname);
   const canLookup = Boolean(orderId && /^[1-9]\d{0,39}$/.test(orderId));
   const needsLookup = !initialName || !initialNickname;
   const loading = needsLookup && canLookup && result === null;
@@ -61,9 +65,9 @@ export function ShipmentCustomer({ buyerName, buyerNickname, recipientName, orde
   }, [needsLookup, canLookup, orderId, attempt]);
 
   const loaded = result?.status === "done" ? result.customer : null;
-  const buyer = buyerName.trim() || loaded?.buyerName?.trim();
-  const recipient = recipientName?.trim() || loaded?.recipientName?.trim();
   const nickname = initialNickname || loaded?.buyerNickname?.trim();
+  const buyer = realName(buyerName, nickname) || realName(loaded?.buyerName, nickname);
+  const recipient = realName(recipientName, nickname) || realName(loaded?.recipientName, nickname);
   const failed = result?.status === "error";
   return <div className={local.customerDetails} aria-busy={loading}>
     <div className={local.customer}>
