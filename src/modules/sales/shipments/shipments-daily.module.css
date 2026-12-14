@@ -135,3 +135,11 @@
   .shipmentCard { gap: 11px; padding: 13px; }
 }
 @media (prefers-reduced-motion: reduce) { .skeletonUpdated { animation: none; } }
+
+/* Identificación rápida de envíos en escritorio y móvil. */
+.shipmentCard .shipmentNumber { font-size: 15px; line-height: 1.35; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.shipmentSuffix { font-size: 20px; font-weight: 800; color: #234aa5; }
+.shipmentNumber[data-flex="true"] .shipmentSuffix { font-size: 26px; font-weight: 850; color: #126344; }
+.flexTag { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 7px; background: #e6f4ec; color: #126344; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.customer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; font-size: 13px; color: #536581; overflow-wrap: anywhere; }
+.customer strong { font-size: 14px; color: #273a5e; }

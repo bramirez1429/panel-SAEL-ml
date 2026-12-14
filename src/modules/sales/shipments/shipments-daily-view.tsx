@@ -36,6 +36,10 @@ function formatDeadline(value: string | null) {
 /** Muestra el envío y los controles internos de preparación de pedidos activos. */
 function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation = false }: { shipment: Shipment; now: string; preparationUnavailable: boolean; allowPreparation?: boolean }) {
   const late = isLateShipment(shipment, now);
+  const isFlex = shipment.logistic === "self_service";
+  const suffixLength = isFlex ? 4 : 5;
+  const shipmentId = shipment.shipmentId;
+  const buyerNames = [...new Set(shipment.orders.map(order => order.buyerName?.trim()).filter(Boolean))].join(" / ");
   const canPrepare = allowPreparation && !["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage) &&
     ["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "") && shipment.logistic !== "fulfillment";
   const activeOrders = shipment.orders.filter(order => !order.cancelled).map(order => ({ orderId: order.orderId, completedAt: order.completedAt, unitKeys: order.lines.flatMap(preparationUnitKeys) }));
@@ -65,11 +69,12 @@ function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation 
       <div className={styles.orderTop}>
         <div className={styles.orderIdentity}>
           <span className={local.icon}><ShipmentIcon name="package" /></span>
-          <strong>{shipment.shipmentId ? "Envío #" + shipment.shipmentId : "Pedido sin envío asociado"}</strong>
-          <small>{logisticsLabel(shipment.logistic)}</small>
+          {shipmentId ? <strong className={local.shipmentNumber} data-flex={isFlex}>Envío #{shipmentId.slice(0, -suffixLength)}<span className={local.shipmentSuffix}>{shipmentId.slice(-suffixLength)}</span></strong> : <strong>Pedido sin envío asociado</strong>}
+          {isFlex ? <span className={local.flexTag}>Envío Flex</span> : <small>{logisticsLabel(shipment.logistic)}</small>}
         </div>
         <span className={local.status} data-late={late}>{late ? "Despacho atrasado" : shippingStatus(shipment)}</span>
       </div>
+      <div className={local.customer}><span>{buyerNames ? "Cliente:" : shipment.recipientName ? "Destinatario:" : "Cliente:"}</span> <strong>{buyerNames || shipment.recipientName || "Nombre no informado"}</strong></div>
       <div className={local.productMeta}><span className={local.productTag}>{productCount} {productCount === 1 ? "producto" : "productos"}</span></div>
       <div className={local.deadline} data-late={late}><ShipmentIcon name="clock" /><span>Despachar hasta <strong>{formatDeadline(shipment.deadline)}</strong></span></div>
       {canPrepare && !preparationUnavailable ? <ShipmentPreparationStatus orders={activeOrders} /> : null}

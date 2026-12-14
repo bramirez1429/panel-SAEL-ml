@@ -25,13 +25,17 @@ export function dispatchDay(deadline: string | null): string | null {
   return argentinaOrderDay(deadline);
 }
 
+/** Ordena por la compra más reciente del paquete; usa el plazo solo si empatan o falta la venta. */
+function newestSaleFirst(a: Shipment, b: Shipment): number {
+  const latest = (shipment: Shipment) => shipment.orders.reduce((max, order) => Math.max(max, Date.parse(order.soldAt) || 0), 0);
+  return latest(b) - latest(a) || (Date.parse(a.deadline ?? "") || 0) - (Date.parse(b.deadline ?? "") || 0);
+}
+
 /** Agrupa todos los envíos por plazo de despacho, sin filtrar por estado o venta. */
 export function groupDispatchDays(shipments: readonly Shipment[], today: string) {
   const tomorrow = nextDispatchDay(today);
   const yesterday = previousDispatchDay(today);
-  const sorted = [...shipments].sort((a, b) =>
-    (Date.parse(a.deadline ?? "") || 0) - (Date.parse(b.deadline ?? "") || 0)
-  );
+  const sorted = [...shipments].sort(newestSaleFirst);
   const result = { today: [] as Shipment[], tomorrow: [] as Shipment[], yesterday: [] as Shipment[], upcoming: [] as Shipment[], missing: [] as Shipment[] };
   for (const shipment of sorted) {
     const day = dispatchDay(shipment.deadline);
@@ -54,7 +58,7 @@ export function groupUpcomingShipments(shipments: readonly Shipment[]) {
     group.push(shipment);
     groups.set(day, group);
   }
-  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([day, group]): [string, Shipment[]] => [day, group.sort(newestSaleFirst)]);
 }
 
 /** Marca solo despachos pendientes cuyo plazo ya venció, nunca enviados o cancelados. */

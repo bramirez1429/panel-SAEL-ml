@@ -7,11 +7,11 @@ const lineSchema = z.object({
   unitPrice: z.number().nullable(), currency: z.string().nullable(), imageUrl: z.string().nullable(),
 });
 const orderSchema = z.object({
-  orderId: z.string(), soldAt: z.string(), shipmentId: z.string().nullable(), completedAt: z.string().nullable(), cancelled: z.boolean().default(false), lines: z.array(lineSchema),
+  orderId: z.string(), soldAt: z.string(), buyerName: z.string().nullable().optional(), shipmentId: z.string().nullable(), completedAt: z.string().nullable(), cancelled: z.boolean().default(false), lines: z.array(lineSchema),
 });
 const shipmentSchema = z.object({
   key: z.string(), shipmentId: z.string().nullable(), stage: stageSchema,
-  status: z.string().nullable(), substatus: z.string().nullable(), logistic: z.string().nullable(),
+  status: z.string().nullable(), substatus: z.string().nullable(), logistic: z.string().nullable(), recipientName: z.string().nullable().optional(),
   deadline: z.string().nullable(), terminalAt: z.string().nullable().optional(), slaStatus: z.string().nullable(), issue: z.string().nullable(), orders: z.array(orderSchema),
 });
 export const shipmentsSchema = z.object({
