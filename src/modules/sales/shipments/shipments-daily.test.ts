@@ -37,9 +37,9 @@ describe("dispatch days", () => {
     const older = shipment("1", "2026-12-12T15:00:00Z");
     const newer = shipment("2", "2026-12-12T20:00:00Z");
     older.orders = [{ orderId: "1", soldAt: "2026-12-10T12:00:00Z", shipmentId: "1", completedAt: null, cancelled: false, lines: [] }];
-    newer.orders = [{ ...older.orders[0], orderId: "2", shipmentId: "2", soldAt: "2026-12-11T18:00:00Z" }];
+    newer.orders = [{ orderId: "2", shipmentId: "2", soldAt: "2026-12-11T18:00:00Z", completedAt: null, cancelled: false, lines: [] }];
     expect(groupDispatchDays([older, newer], "2026-12-12").today).toEqual([newer, older]);
-    expect(groupUpcomingShipments([older, newer])[0][1]).toEqual([newer, older]);
+    expect(groupUpcomingShipments([older, newer])[0]?.[1]).toEqual([newer, older]);
   });
   it("agrupa fechas futuras y marca solo envíos pendientes vencidos", () => {
     const late = shipment("1", "2026-12-11T20:00:00Z", "OVERDUE");
