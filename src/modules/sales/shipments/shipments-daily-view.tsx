@@ -2,7 +2,7 @@ import { ShipmentPhoto } from "./shipment-photo.client";
 import { ShipmentCustomer } from "./shipment-customer.client";
 import styles from "../operations/sales-operations.module.css";
 import { countFlexToDispatch, groupDispatchDays, groupUpcomingShipments, isLateShipment } from "./shipments-daily";
-import { logisticsLabel, shippingStatus, type Shipment, type ShipmentsData } from "./shipments.model";
+import { isShipmentInTransit, logisticsLabel, preparationStatus, shippingStatus, type Shipment, type ShipmentsData } from "./shipments.model";
 import { ShipmentTabs } from "./shipments-tabs.client";
 import { ShipmentsSkeleton } from "./shipments-skeleton";
 import { ShipmentPreparationProvider, ShipmentPreparationStatus, ShipmentPreparationCheck } from "./shipment-preparation.client";
@@ -37,12 +37,16 @@ function formatDeadline(value: string | null) {
 /** Muestra el envío y los controles internos de preparación de pedidos activos. */
 function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation = false }: { shipment: Shipment; now: string; preparationUnavailable: boolean; allowPreparation?: boolean }) {
   const late = isLateShipment(shipment, now);
+  const transit = isShipmentInTransit(shipment);
+  const cancelled = preparationStatus(shipment) === "CANCELLED";
+  const state = cancelled ? "cancelled" : shipment.status === "delivered" ? "delivered" : transit ? "transit" : late ? "late" : "pending";
+  const dispatchedAt = shipment.dispatchedAt && Number.isFinite(Date.parse(shipment.dispatchedAt)) ? shipment.dispatchedAt : null;
   const isFlex = shipment.logistic === "self_service";
   const suffixLength = isFlex ? 4 : 5;
   const shipmentId = shipment.shipmentId;
   const buyerNames = [...new Set(shipment.orders.map(order => order.buyerName?.trim()).filter(Boolean))].join(" / ");
   const buyerNicknames = [...new Set(shipment.orders.map(order => order.buyerNickname?.trim()).filter(Boolean))].join(" / ");
-  const canPrepare = allowPreparation && !["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage) &&
+  const canPrepare = allowPreparation && !transit && !cancelled && !["FINISHED", "MANAGED"].includes(shipment.stage) &&
     ["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "") && shipment.logistic !== "fulfillment";
   const activeOrders = shipment.orders.filter(order => !order.cancelled).map(order => ({ orderId: order.orderId, completedAt: order.completedAt, unitKeys: order.lines.flatMap(preparationUnitKeys) }));
   const productCount = shipment.orders.reduce((sum, order) => sum + order.lines.length, 0);
@@ -74,11 +78,11 @@ function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation 
           {shipmentId ? <strong className={local.shipmentNumber} data-flex={isFlex}>Envío #{shipmentId.slice(0, -suffixLength)}<span className={local.shipmentSuffix}>{shipmentId.slice(-suffixLength)}</span></strong> : <strong>Pedido sin envío asociado</strong>}
           {isFlex ? <span className={local.flexTag}>Envío Flex</span> : <small>{logisticsLabel(shipment.logistic)}</small>}
         </div>
-        <span className={local.status} data-late={late}>{late ? "Despacho atrasado" : shippingStatus(shipment)}</span>
+        <span className={local.status} data-state={state} data-late={late}><span className={local.statusDot} aria-hidden="true" />{late ? "Despacho atrasado" : shippingStatus(shipment)}</span>
       </div>
       <ShipmentCustomer key={shipment.key + ":" + now} buyerName={buyerNames} buyerNickname={buyerNicknames} recipientName={shipment.recipientName ?? null} orderId={shipment.orders[0]?.orderId ?? null} />
       <div className={local.productMeta}><span className={local.productTag}>{productCount} {productCount === 1 ? "producto" : "productos"}</span></div>
-      <div className={local.deadline} data-late={late}><ShipmentIcon name="clock" /><span>Despachar hasta <strong>{formatDeadline(shipment.deadline)}</strong></span></div>
+      <div className={local.deadline} data-late={late} data-state={state}><ShipmentIcon name="clock" /><span>{transit || state === "delivered" ? dispatchedAt ? <>Despachado: <strong>{formatDeadline(dispatchedAt)}</strong></> : "Despacho confirmado por Mercado Libre" : <>Despachar hasta <strong>{formatDeadline(shipment.deadline)}</strong></>}</span></div>
       {canPrepare && !preparationUnavailable ? <ShipmentPreparationStatus orders={activeOrders} /> : null}
       {productCount > 1 ? <details className={local.productDisclosure}>
         <summary><span className={local.showProducts}>Ver {productCount} productos</span><span className={local.hideProducts}>Ocultar productos</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="m6 9 6 6 6-6" /></svg></summary>
@@ -113,7 +117,7 @@ function UpcomingShipments({ shipments, now, preparationUnavailable }: { shipmen
 
 /** Prepara las cuatro listas y conserva los avisos de consultas parciales. */
 export function DailyShipments({ data, error, loading = false, reload }: {
-  data: ShipmentsData | null; error?: string; loading?: boolean; reload?: () => void;
+  data: ShipmentsData | null; error?: string; loading?: boolean; reload?: (silent?: boolean) => void;
 }) {
   const groups = data ? groupDispatchDays(data.shipments, data.today) : null;
   return (

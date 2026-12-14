@@ -156,3 +156,9 @@
 .flexCounter svg { flex-shrink: 0; }
 .flexCounterSkeleton { display: inline-block; width: 55px; height: 18px; border-radius: 5px; background: linear-gradient(90deg,#dceee2 25%,#f4faf6 50%,#dceee2 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite linear; }
 @media (prefers-reduced-motion: reduce) { .flexCounterSkeleton { animation: none; } }
+
+.status { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+.statusDot { width: 7px; height: 7px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
+.status[data-state="transit"], .deadline[data-state="transit"] { background: #e7efff; color: #234aa5; }
+.status[data-state="delivered"], .deadline[data-state="delivered"] { background: #e6f4ec; color: #126344; }
+.status[data-state="cancelled"] { background: #f3f4f6; color: #697a95; }

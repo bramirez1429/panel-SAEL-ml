@@ -14,11 +14,12 @@ export function ShipmentsWorkspace() {
   const router = useRouter();
 
   /** Consulta el endpoint actual sin cambiar su contrato ni persistir datos. */
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (silent = false) => {
+    if (silent && active.current) return;
     active.current?.abort();
     const controller = new AbortController();
     active.current = controller;
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(undefined);
     try {
       const response = await fetch("/api/sales/shipments", { cache: "no-store", signal: controller.signal });
@@ -45,5 +46,5 @@ export function ShipmentsWorkspace() {
     return () => active.current?.abort();
   }, [refresh]);
 
-  return <DailyShipments data={data} error={error} loading={loading} reload={() => void refresh()} />;
+  return <DailyShipments data={data} error={error} loading={loading} reload={silent => void refresh(silent)} />;
 }

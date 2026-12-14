@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { countFlexToDispatch, dispatchDay, groupDispatchDays, groupUpcomingShipments, isLateShipment, nextDispatchDay, previousDispatchDay } from "./shipments-daily";
-import type { Shipment } from "./shipments.model";
+import { shippingStatus, type Shipment } from "./shipments.model";
 
 /** Genera un envío mínimo para comprobar la clasificación de plazos. */
 function shipment(key: string, deadline: string | null, stage: Shipment["stage"] = "TODAY"): Shipment {
@@ -53,6 +53,16 @@ describe("dispatch days", () => {
     ], "2026-12-12").today;
     expect(countFlexToDispatch(today)).toBe(2);
     expect(countFlexToDispatch([])).toBe(0);
+  });
+  it("conserva el despacho confirmado de hoy y no lo cuenta como pendiente ni atrasado", () => {
+    const scanned = { ...shipment("1", "2026-12-12T12:00:00Z"), logistic: "self_service", substatus: "in_hub" };
+    expect(shippingStatus(scanned)).toBe("En tránsito");
+    expect(isLateShipment(scanned, "2026-12-12T15:00:00Z")).toBe(false);
+    expect(countFlexToDispatch([scanned])).toBe(0);
+    const sent = { ...scanned, stage: "TRANSIT" as const, status: "shipped", deadline: null, dispatchedAt: "2026-12-12T14:00:00Z" };
+    expect(groupDispatchDays([sent], "2026-12-12").today).toEqual([sent]);
+    expect(shippingStatus({ ...sent, status: "delivered" })).toBe("Entregado");
+    expect(shippingStatus({ ...scanned, substatus: "printed" })).toBe("Etiqueta impresa");
   });
   it("agrupa fechas futuras y marca solo envíos pendientes vencidos", () => {
     const late = shipment("1", "2026-12-11T20:00:00Z", "OVERDUE");

@@ -1,5 +1,5 @@
 import { argentinaOrderDay } from "../operations/sales-operations.model";
-import { preparationStatus, type Shipment } from "./shipments.model";
+import { isShipmentInTransit, preparationStatus, type Shipment } from "./shipments.model";
 
 /** Desplaza una fecha de calendario sin alterar fines de semana ni feriados. */
 function shiftDispatchDay(today: string, offset: number): string {
@@ -38,7 +38,10 @@ export function groupDispatchDays(shipments: readonly Shipment[], today: string)
   const sorted = [...shipments].sort(newestSaleFirst);
   const result = { today: [] as Shipment[], tomorrow: [] as Shipment[], yesterday: [] as Shipment[], upcoming: [] as Shipment[], missing: [] as Shipment[] };
   for (const shipment of sorted) {
-    const day = dispatchDay(shipment.deadline);
+    const plannedDay = dispatchDay(shipment.deadline);
+    const actualDay = dispatchDay(shipment.dispatchedAt ?? null);
+    // Conserva los despachos de hoy aunque el SLA haya desaparecido o fuera de otro día.
+    const day = preparationStatus(shipment) !== "CANCELLED" && actualDay === today ? today : plannedDay ?? actualDay;
     if (day === today) result.today.push(shipment);
     else if (day === tomorrow) result.tomorrow.push(shipment);
     else if (day === yesterday) result.yesterday.push(shipment);
@@ -52,7 +55,7 @@ export function groupDispatchDays(shipments: readonly Shipment[], today: string)
 export function groupUpcomingShipments(shipments: readonly Shipment[]) {
   const groups = new Map<string, Shipment[]>();
   for (const shipment of shipments) {
-    const day = dispatchDay(shipment.deadline);
+    const day = dispatchDay(shipment.deadline) ?? dispatchDay(shipment.dispatchedAt ?? null);
     if (!day) continue;
     const group = groups.get(day) ?? [];
     group.push(shipment);
@@ -63,7 +66,7 @@ export function groupUpcomingShipments(shipments: readonly Shipment[]) {
 
 /** Marca solo despachos pendientes cuyo plazo ya venció, nunca enviados o cancelados. */
 export function isLateShipment(shipment: Shipment, now: string): boolean {
-  if (preparationStatus(shipment) === "CANCELLED" || ["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage)) return false;
+  if (preparationStatus(shipment) === "CANCELLED" || isShipmentInTransit(shipment) || ["FINISHED", "MANAGED"].includes(shipment.stage)) return false;
   if (!["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "")) return false;
   const deadline = shipment.deadline;
   if (!deadline || !dispatchDay(deadline)) return false;
@@ -76,9 +79,8 @@ export function countFlexToDispatch(shipments: readonly Shipment[]): number {
   const ids = new Set<string>();
   for (const shipment of shipments) {
     if (shipment.logistic !== "self_service" || !shipment.shipmentId || preparationStatus(shipment) === "CANCELLED" ||
-      ["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage) ||
-      !["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "") ||
-      ["picked_up", "authorized_by_carrier", "in_hub", "dropped_off"].includes(shipment.substatus ?? "")) continue;
+      isShipmentInTransit(shipment) || ["FINISHED", "MANAGED"].includes(shipment.stage) ||
+      !["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "")) continue;
     ids.add(shipment.shipmentId);
   }
   return ids.size;

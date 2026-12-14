@@ -12,7 +12,7 @@ const orderSchema = z.object({
 const shipmentSchema = z.object({
   key: z.string(), shipmentId: z.string().nullable(), stage: stageSchema,
   status: z.string().nullable(), substatus: z.string().nullable(), logistic: z.string().nullable(), recipientName: z.string().nullable().optional(),
-  deadline: z.string().nullable(), terminalAt: z.string().nullable().optional(), slaStatus: z.string().nullable(), issue: z.string().nullable(), orders: z.array(orderSchema),
+  deadline: z.string().nullable(), terminalAt: z.string().nullable().optional(), dispatchedAt: z.string().nullable().optional(), slaStatus: z.string().nullable(), issue: z.string().nullable(), orders: z.array(orderSchema),
 });
 export const shipmentsSchema = z.object({
   today: z.string(), fetchedAt: z.string(), days: z.number(), truncated: z.boolean(), unparsed: z.number(),
@@ -49,10 +49,19 @@ export function preparationStatus(shipment: Shipment): Exclude<PreparationFilter
   if (shipment.status === "cancelled" || (shipment.orders.length > 0 && shipment.orders.every(o => o.cancelled))) return "CANCELLED";
   return shipment.orders.length > 0 && shipment.orders.every(o => o.completedAt) ? "COMPLETED" : "PENDING";
 }
+/** Reconoce el despacho registrado, incluso antes de que cambie ready_to_ship. */
+export function isShipmentInTransit(shipment: Shipment): boolean {
+  if (preparationStatus(shipment) === "CANCELLED" || ["delivered", "not_delivered", "returned"].includes(shipment.status ?? "")) return false;
+  return shipment.stage === "TRANSIT" || ["shipped", "in_transit"].includes(shipment.status ?? "") ||
+    (shipment.status === "ready_to_ship" && ["picked_up", "authorized_by_carrier", "in_hub", "dropped_off"].includes(shipment.substatus ?? ""));
+}
 export function shippingStatus(shipment: Shipment) {
   if (preparationStatus(shipment) === "CANCELLED") return "Cancelado";
+  if (shipment.status === "delivered") return "Entregado";
+  if (shipment.status === "not_delivered") return "No entregado";
+  if (shipment.status === "returned") return "Devuelto";
+  if (isShipmentInTransit(shipment)) return "En tránsito";
   if (shipment.substatus === "buyer_rescheduled") return "Reprogramado por el comprador";
-  if (shipment.stage === "TRANSIT") return "En tránsito";
   if (shipment.substatus === "ready_to_print") return "Etiqueta lista para imprimir";
   if (shipment.substatus === "printed") return "Etiqueta impresa";
   if (shipment.substatus === "buffered") return "Etiqueta aún no habilitada";
