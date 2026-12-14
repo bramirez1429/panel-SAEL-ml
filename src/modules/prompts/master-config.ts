@@ -112,7 +112,7 @@ export function normalizeConfig(category: CategoryId, input: unknown): Config {
   for(const group of fieldGroups(category,result)) for(const field of group.fields) {
     if(field.options.length && !field.options.includes(result[field.key]??"")) result[field.key]=defaultConfig(category)[field.key]??field.options[0]??"";
   }
-  if(result.print==="Prenda lisa") result.printRef=NO;
+  if(result.print==="Prenda lisa") {result.printRef=NO;if(result.frame==="Detalle del estampado"){result.frame="Detalle de confección";result.photo="Personalizada";}}
   return result;
 }
 export function changeConfig(category: CategoryId, current: Config, key: string, value: string): Config {
@@ -123,6 +123,7 @@ export function changeConfig(category: CategoryId, current: Config, key: string,
   }
   if(["pose","frame","orientation"].includes(key)) next.photo="Personalizada";
   if(key==="pose") next.hands="Automática según la postura";
+  if(next.orientation==="Espalda"&&["Detalle del estampado","Detalle del escote"].includes(next.frame??"")){next.frame="Detalle de confección";next.photo="Personalizada";}
   if(key==="print" && value==="Prenda lisa") { next.printRef=NO; if(next.frame==="Detalle del estampado"){ next.frame="Detalle de confección";next.photo="Personalizada"; } }
   if(key==="printRef" && value===YES) next.print="Según referencia original";
   return normalizeConfig(category,next);
@@ -146,13 +147,13 @@ export function buildMaster(category: CategoryId, input: Config): Section[] {
   const out:Section[]=[];
   const add=(title:string,body:string)=>{if(body.trim())out.push({title,body:adapted(body,buzo)});};
   const raw=(k:number,w:number,title?:string,filter?:(v:string)=>string)=>{const b=source(k,w);if(b)add(title??adapted(b.title,buzo),filter?filter(b.body):b.body);};
-  const garment=buzo?"buzo":"remera", audience=kid?"infantil":"femenina adulta", ref=c.modelRef===YES;
+  const garmentArticle=buzo?"el buzo":"la remera", audience=kid?"infantil":"femenina adulta", ref=c.modelRef===YES;
   const printed=c.print!=="Prenda lisa", printRef=printed&&c.printRef===YES, back=c.orientation==="Espalda"&&c.backRef===YES;
   const detail=["Detalle del estampado","Detalle de confección","Detalle del escote"].includes(c.frame??"");
   const face=!detail&&c.frame!=="Solo prenda"&&c.orientation!=="Espalda";
   const jeanVisible=["Medio cuerpo","Cuerpo completo","Solo prenda"].includes(c.frame??"");
   const person=ref?"la modelo de referencia":(kid?"una niña de ":"una mujer adulta de ")+val(c,"age");
-  add("OBJETIVO PRINCIPAL","Crear una única fotografía comercial premium fotorrealista de indumentaria "+audience+" para e-commerce. Vestir a "+person+" con el "+garment+" del maniquí invisible, respetando exactamente su confección, diseño, proporciones, calce y terminaciones. Priorizar fidelidad del producto y realismo humano y textil. La imagen debe parecer una sesión profesional real, sin apariencia de render. Tipo de fotografía: "+c.photo+".");
+  add("OBJETIVO PRINCIPAL","Crear una única fotografía comercial premium fotorrealista de indumentaria "+audience+" para e-commerce. Vestir a "+person+" con "+garmentArticle+" del maniquí invisible, respetando exactamente su confección, diseño, proporciones, calce y terminaciones. Priorizar fidelidad del producto y realismo humano y textil. La imagen debe parecer una sesión profesional real, sin apariencia de render. Tipo de fotografía: "+c.photo+".");
   let images=["**IMAGEN 1 — OBLIGATORIA: MANIQUÍ INVISIBLE**\nReferencia prioritaria de moldería, ancho, largo, tejido, escote, mangas, costuras, dobladillos, color, proporciones y estampado original."];
   if(printRef) images.push("**IMAGEN "+(images.length+1)+" — ESTAMPADO ORIGINAL**\nUsar el archivo gráfico adjunto, preferentemente PNG transparente, para preservar letras, colores, transparencias y diseño. La escala y posición se rigen por el maniquí.");
   if(ref) images.push("**IMAGEN "+(images.length+1)+" — MODELO DE REFERENCIA**\nConservar su identidad visual, facciones, edad aparente, contextura, proporciones, cabello, ojos y piel; no generar otra identidad. Debe corresponder a la categoría "+audience+".");
@@ -191,7 +192,7 @@ export function buildMaster(category: CategoryId, input: Config): Section[] {
   raw(15,17,"CONFECCIÓN Y COSTURAS");
   add("FIDELIDAD CROMÁTICA",show(c,"color")?"Cambiar únicamente el color base de la prenda a "+val(c,"color")+", sin modificar estampado, calce ni confección. Mantener matiz y saturación bajo iluminación neutra; conservar sombras naturales.":"Conservar exactamente el color original del maniquí invisible: matiz, saturación, luminosidad y temperatura. Solo permitir variaciones naturales de luz, sombra y volumen. No aplicar filtros ni dominantes cromáticas.");
   if(printed) {
-    raw(17,19,"REPRODUCCIÓN EXACTA DEL ESTAMPADO",v=>stripLines(v,buzo?/20 a 22 cm/:/^\s*$/).replace(/\n{3,}/g,"\n\n")+"\n\nAncho: "+(show(c,"printSize")?val(c,"printSize"):"según referencia original")+". Distancia al cuello: "+(show(c,"printDistance")?val(c,"printDistance"):"según referencia original")+". Si es lisa, mantenerla lisa.");
+    raw(17,19,"REPRODUCCIÓN EXACTA DEL ESTAMPADO",v=>(buzo?stripLines(v,/20 a 22 cm/):v).replace(/\n{3,}/g,"\n\n")+"\n\nAncho: "+(show(c,"printSize")?val(c,"printSize"):"según referencia original")+". Distancia al cuello: "+(show(c,"printDistance")?val(c,"printDistance"):"según referencia original")+". Si es lisa, mantenerla lisa.");
     if(printRef)raw(18,20,"ARCHIVO GRÁFICO ORIGINAL");
     raw(19,21,"INTEGRACIÓN FÍSICA DEL ESTAMPADO");
     raw(20,22,"ILUMINACIÓN Y SOMBRAS DEL ESTAMPADO");
@@ -204,12 +205,12 @@ export function buildMaster(category: CategoryId, input: Config): Section[] {
   add("ESCENARIO Y AMBIENTACIÓN",val(c,"background")+". Ambiente auténtico, limpio, luminoso y neutro, fondo ligeramente desenfocado cuando corresponda. "+(c.pose==="Sentada"?"Integrar "+val(c,"seat")+". ":"")+"No incorporar elementos que distraigan del producto.");
   add("FOTOGRAFÍA PROFESIONAL","Estética óptica de "+val(c,"camera")+", objetivo "+val(c,"lens")+", f/5.6, ISO 100, 1/160 s como referencia. Adaptar distancia focal, altura de cámara y enfoque al encuadre y la postura; mantener proporciones naturales y profundidad de campo equilibrada. Alta resolución sin microtexturas inventadas ni enfoque agresivo.");
   add("ILUMINACIÓN PROFESIONAL",val(c,"light")+". Luz amplia con relleno moderado, exposición y contraste equilibrados, balance de blancos neutro. Mantener continuidad física entre tejido, piel, denim, estampado y escenario. Evitar sobreexposición, dominantes amarillas, filtros cálidos y sombras incompatibles.");
-  raw(27,30,"ACABADO FOTOGRÁFICO",v=>stripLines(v,face?/^$/:/piel|cabello|sonrisa|dentadura/i));
+  raw(27,30,"ACABADO FOTOGRÁFICO",v=>face?(c.expression==="Sonrisa amplia mostrando los dientes"?v:stripLines(v,/sonrisa|dentadura/i)):stripLines(v,/piel|cabello|sonrisa|dentadura/i));
   raw(28,31,"REGLA MAESTRA DE REALISMO TEXTIL Y ÓPTICO",v=>buzo?v.replace(/algodón jersey/gi,"tejido del buzo"):v);
   raw(29,32,"RESTRICCIONES NEGATIVAS GENERALES",v=>printed?v: v.replace(/\*\*ESTAMPADO:\*\*[\s\S]*?(?=\*\*FOTOGRAFÍA:\*\*)/,""));
   add("ORDEN DE PRIORIDADES","1. Fidelidad a la prenda de referencia, salvo modificaciones explícitas seleccionadas.\n2. "+(printed?"Reproducción e integración física exactas del estampado.":"Mantener la prenda lisa.")+"\n3. Realismo humano y anatómico apropiado a la edad.\n4. Tejidos auténticos, sin texturas inventadas.\n5. Postura, orientación, encuadre y opciones seleccionadas.\n6. Calidad fotográfica y escenario. Nunca sacrificar la fidelidad del producto para mejorar artificialmente la estética.");
   add("VERIFICACIÓN FINAL OBLIGATORIA","Comparar el resultado con la referencia: color, moldería, calce, mangas, cuello, costuras y terminaciones. Verificar "+(printed?"contenido, proporciones, posición, pliegues y luces del estampado; ausencia de efecto sticker.":"que la prenda permanezca lisa.")+" Verificar textura mate y natural sin telarañas, líneas blancas, grietas ni filtros agresivos. "+(face?"Verificar rostro, expresión, anatomía e identidad correspondientes a la modelo. ":"")+"Confirmar postura, orientación, encuadre, iluminación y formato seleccionados.");
-  add("RESULTADO FINAL","Una única fotografía comercial premium de "+person+" vistiendo el "+garment+" de referencia. "+val(c,"format")+", "+val(c,"resolution")+". Sin collage, bordes, marcas de agua, textos añadidos ni composiciones independientes. No inventar detalles no respaldados por las referencias.");
+  add("RESULTADO FINAL","Una única fotografía comercial premium de "+person+" vistiendo "+garmentArticle+" de referencia. "+val(c,"format")+", "+val(c,"resolution")+". Sin collage, bordes, marcas de agua, textos añadidos ni composiciones independientes. No inventar detalles no respaldados por las referencias.");
   return out;
 }
 export function renderMaster(category: CategoryId, sections: readonly Section[]): string {
