@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import local from "./shipments-daily.module.css";
 
-type Customer = { buyerName: string | null; recipientName: string | null };
+type Customer = { buyerName: string | null; recipientName: string | null; buyerNickname: string | null };
 type Result = { status: "done"; customer: Customer } | { status: "error" };
 const inflight = new Map<string, Promise<Result>>();
 const waiting: Array<() => void> = [];
@@ -28,7 +28,8 @@ async function request(orderId: string): Promise<Result> {
         const data: unknown = await response.json();
         if (!data || typeof data !== "object" || !("buyerName" in data) || !("recipientName" in data)) throw new Error("Invalid customer");
         if ((data.buyerName !== null && typeof data.buyerName !== "string") || (data.recipientName !== null && typeof data.recipientName !== "string")) throw new Error("Invalid customer");
-        return { status: "done", customer: { buyerName: data.buyerName, recipientName: data.recipientName } };
+        const buyerNickname = "buyerNickname" in data && typeof data.buyerNickname === "string" ? data.buyerNickname : null;
+        return { status: "done", customer: { buyerName: data.buyerName, recipientName: data.recipientName, buyerNickname } };
       } catch { if (attempt === 1) return { status: "error" }; }
     }
     return { status: "error" };
@@ -42,29 +43,37 @@ function lookup(orderId: string) {
   return pending;
 }
 
-/** Recupera el nombre faltante sin bloquear los productos ni el resto del envío. */
-export function ShipmentCustomer({ buyerName, recipientName, orderId }: { buyerName: string; recipientName: string | null; orderId: string | null }) {
+/** Recupera nombre y usuario faltantes sin bloquear el resto del envío. */
+export function ShipmentCustomer({ buyerName, buyerNickname, recipientName, orderId }: { buyerName: string; buyerNickname: string; recipientName: string | null; orderId: string | null }) {
   const [result, setResult] = useState<Result | null>(null);
   const [attempt, setAttempt] = useState(0);
   const initialName = buyerName.trim() || recipientName?.trim();
+  const initialNickname = buyerNickname.trim();
   const canLookup = Boolean(orderId && /^[1-9]\d{0,39}$/.test(orderId));
-  const loading = !initialName && canLookup && result === null;
+  const needsLookup = !initialName || !initialNickname;
+  const loading = needsLookup && canLookup && result === null;
 
   useEffect(() => {
-    if (initialName || !canLookup || !orderId) return;
+    if (!needsLookup || !canLookup || !orderId) return;
     let cancelled = false;
     void lookup(orderId).then(value => { if (!cancelled) setResult(value); });
     return () => { cancelled = true; };
-  }, [initialName, canLookup, orderId, attempt]);
+  }, [needsLookup, canLookup, orderId, attempt]);
 
   const loaded = result?.status === "done" ? result.customer : null;
   const buyer = buyerName.trim() || loaded?.buyerName?.trim();
   const recipient = recipientName?.trim() || loaded?.recipientName?.trim();
-  return <div className={local.customer} aria-busy={loading}>
-    <span>{!buyer && recipient ? "Destinatario:" : "Cliente:"}</span>
-    {loading ? <span className={local.customerSkeleton} role="status" aria-label="Cargando nombre del cliente" /> :
-      buyer || recipient ? <strong>{buyer || recipient}</strong> :
-      <><span>{result?.status === "error" ? "No se pudo consultar" : "Nombre no informado"}</span>
-        {canLookup ? <button type="button" className={local.photoRetry} onClick={() => { setResult(null); setAttempt(value => value + 1); }}>Reintentar</button> : null}</>}
+  const nickname = initialNickname || loaded?.buyerNickname?.trim();
+  const failed = result?.status === "error";
+  return <div className={local.customerDetails} aria-busy={loading}>
+    <div className={local.customer}>
+      <span>{!buyer && recipient ? "Destinatario:" : "Cliente:"}</span>
+      {buyer || recipient ? <strong>{buyer || recipient}</strong> : loading ? <span className={local.customerSkeleton} role="status" aria-label="Cargando nombre del cliente" /> : <span>{failed ? "No se pudo consultar" : "Nombre no informado"}</span>}
+    </div>
+    <div className={local.customer}>
+      <span>Usuario:</span>
+      {nickname ? <strong className={local.customerNickname}>{nickname}</strong> : loading ? <span className={local.customerSkeleton} role="status" aria-label="Cargando usuario de Mercado Libre" /> : <span>{failed ? "No se pudo consultar" : "Usuario no informado"}</span>}
+    </div>
+    {!loading && canLookup && (!buyer && !recipient || !nickname) ? <button type="button" className={local.photoRetry} onClick={() => { setResult(null); setAttempt(value => value + 1); }}>Reintentar</button> : null}
   </div>;
 }

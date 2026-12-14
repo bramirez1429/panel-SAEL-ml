@@ -41,6 +41,7 @@ function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation 
   const suffixLength = isFlex ? 4 : 5;
   const shipmentId = shipment.shipmentId;
   const buyerNames = [...new Set(shipment.orders.map(order => order.buyerName?.trim()).filter(Boolean))].join(" / ");
+  const buyerNicknames = [...new Set(shipment.orders.map(order => order.buyerNickname?.trim()).filter(Boolean))].join(" / ");
   const canPrepare = allowPreparation && !["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage) &&
     ["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "") && shipment.logistic !== "fulfillment";
   const activeOrders = shipment.orders.filter(order => !order.cancelled).map(order => ({ orderId: order.orderId, completedAt: order.completedAt, unitKeys: order.lines.flatMap(preparationUnitKeys) }));
@@ -75,7 +76,7 @@ function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation 
         </div>
         <span className={local.status} data-late={late}>{late ? "Despacho atrasado" : shippingStatus(shipment)}</span>
       </div>
-      <ShipmentCustomer key={shipment.key + ":" + now} buyerName={buyerNames} recipientName={shipment.recipientName ?? null} orderId={shipment.orders[0]?.orderId ?? null} />
+      <ShipmentCustomer key={shipment.key + ":" + now} buyerName={buyerNames} buyerNickname={buyerNicknames} recipientName={shipment.recipientName ?? null} orderId={shipment.orders[0]?.orderId ?? null} />
       <div className={local.productMeta}><span className={local.productTag}>{productCount} {productCount === 1 ? "producto" : "productos"}</span></div>
       <div className={local.deadline} data-late={late}><ShipmentIcon name="clock" /><span>Despachar hasta <strong>{formatDeadline(shipment.deadline)}</strong></span></div>
       {canPrepare && !preparationUnavailable ? <ShipmentPreparationStatus orders={activeOrders} /> : null}
