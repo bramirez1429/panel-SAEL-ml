@@ -21,7 +21,7 @@ export function splitPrompt(text: string): PromptBlock[] {
     if (!match) continue;
     const number = match[1] ?? "10";
     const heading = (match[3] ?? "").replace(/(?:\*\*|__)$/u, "").trim();
-    starts.push({ start: line.index, number, heading });
+    starts.push({ start: line.index ?? 0, number, heading });
   }
   const result: PromptBlock[] = [];
   if (!starts.length || starts[0]!.start > 0) {
