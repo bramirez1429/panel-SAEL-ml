@@ -14,6 +14,18 @@ describe("prompt corto de variante",()=>{
     expect(text).toContain("Luz de tarde");
     expect(text).not.toContain("Zapatillas blancas");
   });
+  it("cambia únicamente el color base usando la paleta SAEL",()=>{
+    const text=buildVariant({...initialVariant(),color:"Rojo SAEL #E70012"});
+    expect(text).toContain("Rojo SAEL #E70012");
+    expect(text).toContain("no recolorees el estampado");
+    expect(text).not.toContain("Conservá también el color original de la tela");
+    expect(buildVariant(initialVariant())).toContain("Conservá también el color original de la tela");
+  });
+  it("admite color personalizado",()=>{
+    const text=buildVariant({...initialVariant(),color:CUSTOM,colorCustom:"Azul petróleo #145A66"});
+    expect(text).toContain("Azul petróleo #145A66");
+    expect(text).toContain("Cambiar exclusivamente el color base de la tela");
+  });
   it("exige pies completos y calzado seleccionado",()=>{
     const text=buildVariant({...initialVariant(),frame:"Cuerpo completo",shoes:"Mocasines"});
     expect(text).toContain("pies completos");

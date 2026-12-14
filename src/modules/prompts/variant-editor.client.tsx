@@ -36,7 +36,7 @@ export function VariantEditor({userId}:{userId:string}){
       <div className={styles.masterFields}>{variantFields.map(field=><div className={styles.masterField} key={field.key}>
         <label htmlFor={"variant-"+field.key}>{field.label}</label>
         <select id={"variant-"+field.key} value={config[field.key]} onChange={e=>change(field.key,e.target.value)}>{field.options.map(v=><option key={v} value={v}>{v}</option>)}</select>
-        {config[field.key]===CUSTOM?<input aria-label={field.label+" personalizada"} value={config[field.key+"Custom"]??""} placeholder={field.key==="scene"?"Ej.: Marte, una cafetería…":"Escribí tu propia opción"} onChange={e=>change(field.key+"Custom",e.target.value)}/>:null}
+        {config[field.key]===CUSTOM?<input aria-label={field.label+" personalizada"} value={config[field.key+"Custom"]??""} placeholder={field.key==="scene"?"Ej.: Marte, una cafetería…":field.key==="color"?"Ej.: azul petróleo #145A66":"Escribí tu propia opción"} onChange={e=>change(field.key+"Custom",e.target.value)}/>:null}
       </div>)}</div>
       <label className={styles.masterField}><span>Indicaciones adicionales (opcional)</span><textarea rows={3} value={config.extra??""} onChange={e=>change("extra",e.target.value)} placeholder="Ej.: caminar por la plaza, viento suave, árboles visibles al fondo…"/></label>
       <div className={styles.variantOutput}>

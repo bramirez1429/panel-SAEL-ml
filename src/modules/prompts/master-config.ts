@@ -1,3 +1,4 @@
+import {saelColors} from "./sael-colors";
 import { kidsSource, womenSource, type SourceBlock } from "./master-source";
 import type { CategoryId } from "./prompts.model";
 
@@ -69,7 +70,7 @@ export function fieldGroups(category: CategoryId, c: Config): FieldGroup[] {
       ...(c.pose === "Sentada" ? [f("seat","Asiento",["Banco de madera clara","Banqueta blanca minimalista",...(kid?[]:["Sillón neutro"])])] : []),
     ] },
     { title: "Prenda y estampado", fields: [
-      f("color","Color del "+garment,[ORIGINAL,"Blanco","Negro","Rojo SAEL #E70012","Bordó vino #902333","Rosa empolvado #DC9B99","Lila","Gris","Crema natural #F2EFE7","Crema manteca","Marrón chocolate","Caramelo medio #A3694F","Caramelo claro #AB7155","Azul Aedo"],true),
+      f("color","Color del "+garment,[ORIGINAL,...saelColors],true),
       f("size","Talle", [ORIGINAL,...(kid?["4","6","8","10","12"]:buzo?["S/M","L","XL/2XL"]:["S","M","L","XL","2XL","3XL"])]),
       f("neck","Cuello / escote", [ORIGINAL,...(buzo?["Redondo","Capucha"]:["Escote redondo","Escote en V"])]),
       f("fabric","Tejido", [ORIGINAL,...(buzo?["Frisa de algodón","Rústico de algodón"]:["Jersey algodón 24/1","Jersey algodón 20/1","Jersey algodón 30/1"])],true),
