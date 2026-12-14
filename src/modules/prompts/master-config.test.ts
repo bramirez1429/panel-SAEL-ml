@@ -50,6 +50,14 @@ describe("prompt maestro",()=>{
     c=changeConfig(cat,c,"rearView","No");
     expect(renderMaster(cat,buildMaster(cat,c))).not.toContain("IMAGEN 2 — VISTA POSTERIOR");
   });
+  it("acepta una foto de modelo como referencia principal sin exigir maniquí",()=>{
+    const cat="remeras-nina";
+    const c=changeConfig(cat,defaultConfig(cat),"primaryRef","Modelo vistiendo la prenda");
+    const text=renderMaster(cat,buildMaster(cat,c));
+    expect(text).toContain("IMAGEN 1 — OBLIGATORIA: MODELO VISTIENDO LA PRENDA");
+    expect(text).not.toContain("maniquí invisible");
+    expect(text).not.toContain("IMAGEN 2");
+  });
   it("omite el archivo gráfico para una prenda lisa",()=>{
     const c=changeConfig("buzos-mujer",defaultConfig("buzos-mujer"),"print","Prenda lisa");
     const text=renderMaster("buzos-mujer",buildMaster("buzos-mujer",c));

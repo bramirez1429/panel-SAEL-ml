@@ -27,16 +27,17 @@ const rearViewFor = (orientation: string) => orientation === "Espalda" ? "Vista 
 const rearOrientations: Record<string,string> = {"Sí, parcialmente":"Perfil con espalda visible","Sí, claramente visible":"Tres cuartos de espalda","Vista completa de espalda":"Espalda"};
 export function fieldGroups(category: CategoryId, c: Config): FieldGroup[] {
   const kid = isKids(category), buzo = isSweatshirt(category);
-  const reference = c.modelRef === YES;
+  const reference = c.modelRef === YES || c.primaryRef === "Modelo vistiendo la prenda";
   const full = c.frame === "Cuerpo completo";
   const garment = buzo ? "buzo" : "remera";
   const faceVisible = !["Solo prenda","Detalle del estampado","Detalle de confección","Detalle del escote"].includes(c.frame ?? "") && c.orientation !== "Espalda";
   return [
     { title: "Fotografía y referencias", fields: [
+      f("primaryRef","Referencia principal",["Maniquí invisible","Prenda sola","Modelo vistiendo la prenda"]),
       f("photo", "Tipo de fotografía", presets.map(p => p.label)),
       ...(c.photo === "Personalizada" ? [{key:"photoCustom",label:"Describir fotografía personalizada (opcional)",options:[]}] : []),
       f("printRef", "¿Adjuntar imagen del estampado?", [NO, YES]),
-      f("modelRef", "¿Adjuntar modelo de referencia?", [NO, YES]),
+      ...(c.primaryRef!=="Modelo vistiendo la prenda"?[f("modelRef", "¿Adjuntar modelo de referencia?", [NO, YES])]:[]),
       ...(rearVisible(c) ? [f("backRef", "¿Adjuntar vista posterior de la prenda?", [NO, YES])] : []),
     ] },
     { title: "Modelo", fields: [
@@ -99,7 +100,7 @@ export function fieldGroups(category: CategoryId, c: Config): FieldGroup[] {
 export function defaultConfig(category: CategoryId): Config {
   const kid=isKids(category);
   return {
-    photo: presets[0].label, printRef:NO, modelRef:NO, backRef:NO, age:kid?"10 años":"40 años",
+    primaryRef:"Maniquí invisible",photo: presets[0].label, printRef:NO, modelRef:NO, backRef:NO, age:kid?"10 años":"40 años",
     model:kid?"Natural y carismática":"Natural y elegante",build:"Media, natural y proporcionada",
     hairColor:"Castaño medio",hairStyle:"Largo, suelto y ligeramente ondulado",eyes:"Marrones",skin:"Natural",
     makeup:"Natural, suave y discreto",expression:"Sonrisa amplia mostrando los dientes",gaze:"Hacia la cámara",head:"Inclinación lateral sutil",
@@ -120,6 +121,7 @@ export function normalizeConfig(category: CategoryId, input: unknown): Config {
   for(const group of fieldGroups(category,result)) for(const field of group.fields) {
     if(field.options.length && !field.options.includes(result[field.key]??"")) result[field.key]=defaultConfig(category)[field.key]??field.options[0]??"";
   }
+  if(result.primaryRef==="Modelo vistiendo la prenda")result.modelRef=NO;
   result.rearView=rearViewFor(result.orientation??"");
   if(rearVisible(result)&&["Detalle del estampado","Detalle del escote"].includes(result.frame??"")){result.frame="Detalle de confección";result.photo="Personalizada";}
   if(result.print==="Prenda lisa") {result.printRef=NO;if(result.frame==="Detalle del estampado"){result.frame="Detalle de confección";result.photo="Personalizada";}}
@@ -165,9 +167,14 @@ export function buildMaster(category: CategoryId, input: Config): Section[] {
   const c=normalizeConfig(category,input),kid=isKids(category),buzo=isSweatshirt(category),s=kid?kidsSource:womenSource;
   const source=(k:number,w:number)=>s[kid?k:w];
   const out:Section[]=[];
-  const add=(title:string,body:string)=>{if(body.trim())out.push({title,body:adapted(body,buzo)});};
+  const primaryModel=c.primaryRef==="Modelo vistiendo la prenda";
+  const mannequin=c.primaryRef==="Maniquí invisible";
+  const add=(title:string,body:string)=>{
+    if(!mannequin)body=body.replace(/^.*Eliminar cualquier elemento visual perteneciente al maniquí invisible\..*$/gm,"").replace(/maniquí invisible/gi,"producto de referencia").replace(/del maniquí\b/gi,"del producto de referencia");
+    if(body.trim())out.push({title,body:adapted(body,buzo)});
+  };
   const raw=(k:number,w:number,title?:string,filter?:(v:string)=>string)=>{const b=source(k,w);if(b)add(title??adapted(b.title,buzo),filter?filter(b.body):b.body);};
-  const garmentArticle=buzo?"el buzo":"la remera", audience=kid?"infantil":"femenina adulta", ref=c.modelRef===YES;
+  const garmentArticle=buzo?"el buzo":"la remera", audience=kid?"infantil":"femenina adulta", ref=primaryModel||c.modelRef===YES;
   const printed=c.print!=="Prenda lisa", printRef=printed&&c.printRef===YES, back=rearVisible(c)&&c.backRef===YES;
   const detail=["Detalle del estampado","Detalle de confección","Detalle del escote"].includes(c.frame??"");
   const face=!detail&&c.frame!=="Solo prenda"&&c.orientation!=="Espalda";
@@ -175,9 +182,9 @@ export function buildMaster(category: CategoryId, input: Config): Section[] {
   const age=modelAge(category,c);
   const person=ref?"la modelo de referencia":(kid?"una niña de ":"una mujer adulta de ")+age;
   add("OBJETIVO PRINCIPAL","Crear una única fotografía comercial premium fotorrealista de indumentaria "+audience+" para e-commerce. Vestir a "+person+" con "+garmentArticle+" del maniquí invisible, respetando exactamente su confección, diseño, proporciones, calce y terminaciones. Priorizar fidelidad del producto y realismo humano y textil. La imagen debe parecer una sesión profesional real, sin apariencia de render. Tipo de fotografía: "+(c.photo==="Personalizada"?(c.photoCustom?.trim()||"según configuración seleccionada"):c.photo)+".");
-  let images=["**IMAGEN 1 — OBLIGATORIA: MANIQUÍ INVISIBLE**\nReferencia prioritaria de moldería, ancho, largo, tejido, escote, mangas, costuras, dobladillos, color, proporciones y estampado original."];
+  let images=["**IMAGEN 1 — OBLIGATORIA: "+(c.primaryRef??"Maniquí invisible").toUpperCase()+"**\nReferencia prioritaria de moldería, ancho, largo, tejido, escote, mangas, costuras, dobladillos, color, proporciones y estampado original."+(primaryModel?" Conservar también la identidad, edad aparente, facciones, cabello y proporciones de la modelo de esta imagen.":"")];
   if(printRef) images.push("**IMAGEN "+(images.length+1)+" — ESTAMPADO ORIGINAL**\nUsar el archivo gráfico adjunto, preferentemente PNG transparente, para preservar letras, colores, transparencias y diseño. La escala y posición se rigen por el maniquí.");
-  if(ref) images.push("**IMAGEN "+(images.length+1)+" — MODELO DE REFERENCIA**\nConservar su identidad visual, facciones, edad aparente, contextura, proporciones, cabello, ojos y piel; no generar otra identidad. Debe corresponder a la categoría "+audience+".");
+  if(ref&&!primaryModel) images.push("**IMAGEN "+(images.length+1)+" — MODELO DE REFERENCIA**\nConservar su identidad visual, facciones, edad aparente, contextura, proporciones, cabello, ojos y piel; no generar otra identidad. Debe corresponder a la categoría "+audience+".");
   if(back) images.push("**IMAGEN "+(images.length+1)+" — VISTA POSTERIOR**\nUtilizar la vista posterior adjunta como referencia obligatoria de la confección trasera.");
   add("REFERENCIAS VISUALES",images.join("\n\n"));
   add("MODELO — IDENTIDAD Y PRESENCIA COMERCIAL",ref?"Vestir a la misma modelo de referencia, manteniendo su identidad y proporciones naturales; no alterar edad, contextura o características físicas.":(kid?"Niña":"Mujer adulta")+" de "+age+", "+val(c,"model")+". Proporciones anatómicas correspondientes a su edad, rostro humano, expresivo y fotogénico, sin apariencia de muñeca ni simetría digital artificial."+(!kid?" Contextura: "+val(c,"build")+". No modificar artificialmente cintura, brazos, piernas ni caderas.":" Sin maquillaje, sin rasgos adultos ni poses insinuantes.")+" Cabello "+val(c,"hairColor")+", "+val(c,"hairStyle")+". Ojos "+val(c,"eyes")+". Piel: "+val(c,"skin")+".");
@@ -232,6 +239,7 @@ export function buildMaster(category: CategoryId, input: Config): Section[] {
   raw(27,30,"ACABADO FOTOGRÁFICO",v=>face?(c.expression==="Sonrisa amplia mostrando los dientes"?v:stripLines(v,/sonrisa|dentadura/i)):stripLines(v,/piel|cabello|sonrisa|dentadura/i));
   raw(28,31,"REGLA MAESTRA DE REALISMO TEXTIL Y ÓPTICO",v=>buzo?v.replace(/algodón jersey/gi,"tejido del buzo"):v);
   raw(29,32,"RESTRICCIONES NEGATIVAS GENERALES",v=>printed?v: v.replace(/\*\*ESTAMPADO:\*\*[\s\S]*?(?=\*\*FOTOGRAFÍA:\*\*)/,""));
+  add("CUMPLIMIENTO DE LA CONFIGURACIÓN","La postura, encuadre, peinado, orientación, escenario y nitidez elegidos son requisitos obligatorios. "+(c.frame==="Cuerpo completo"?"Mostrar la totalidad de la cabeza, piernas y calzado con margen arriba y abajo; no recortar los pies. ":"")+(kid?"No añadir aros, pulseras ni otros accesorios que no se hayan solicitado. ":"")+"No levantar ni introducir la prenda en el pantalón. Conservar el producto y la identidad según las referencias.");
   add("ORDEN DE PRIORIDADES","1. Fidelidad a la prenda de referencia, salvo modificaciones explícitas seleccionadas.\n2. "+(printed?"Reproducción e integración física exactas del estampado.":"Mantener la prenda lisa.")+"\n3. Realismo humano y anatómico apropiado a la edad.\n4. Tejidos auténticos, sin texturas inventadas.\n5. Postura, orientación, encuadre y opciones seleccionadas.\n6. Calidad fotográfica y escenario. Nunca sacrificar la fidelidad del producto para mejorar artificialmente la estética.");
   add("VERIFICACIÓN FINAL OBLIGATORIA","Comparar el resultado con la referencia: color, moldería, calce, mangas, cuello, costuras y terminaciones. Verificar "+(printed?"contenido, proporciones, posición, pliegues y luces del estampado; ausencia de efecto sticker.":"que la prenda permanezca lisa.")+" Verificar textura mate y natural sin telarañas, líneas blancas, grietas ni filtros agresivos. "+(face?"Verificar rostro, expresión, anatomía e identidad correspondientes a la modelo. ":"")+"Confirmar postura, orientación, encuadre, iluminación y formato seleccionados.");
   if(c.extra?.trim())add("INDICACIONES ADICIONALES",c.extra.trim()+"\nAplicar estas indicaciones junto con la configuración elegida, manteniendo la categoría de edad, fidelidad del producto y las referencias seleccionadas.");

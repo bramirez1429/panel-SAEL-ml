@@ -2,6 +2,7 @@
 import { useEffect,useMemo,useState } from "react";
 import { categories, type CategoryId, splitPrompt, replaceBlock } from "./prompts.model";
 import { buildMaster, renderMaster, defaultConfig, normalizeConfig, fieldGroups, changeConfig, rearVisible, type Config, type Field } from "./master-config";
+import { VariantEditor } from "./variant-editor.client";
 import { PromptsEditor } from "./prompts-editor.client";
 import styles from "./prompts.module.css";
 
@@ -17,10 +18,12 @@ function FieldControl({field,config,change}:{field:Field;config:Config;change:(k
   </label>
 }
 export function MasterPromptWorkspace({userId}:{userId:string}){
-  const [tab,setTab]=useState<"master"|"legacy">("master");
+  const [tab,setTab]=useState<"master"|"variant"|"legacy">("master");
   return <div className={styles.page}>
-    <div className={styles.modes}><button type="button" aria-pressed={tab==="master"} onClick={()=>setTab("master")}>Prompt maestro</button><button type="button" aria-pressed={tab==="legacy"} onClick={()=>setTab("legacy")}>Mis textos guardados</button></div>
+    <header className={styles.heading}><h2>Prompts de fotografía</h2><p>Creá la primera foto o prepará una nueva variante.</p></header>
+    <nav className={styles.workflowTabs} aria-label="Modo de fotografía"><button type="button" aria-pressed={tab==="master"} onClick={()=>setTab("master")}>Crear imagen base</button><button type="button" aria-pressed={tab==="variant"} onClick={()=>setTab("variant")}>Cambiar pose</button><button type="button" aria-pressed={tab==="legacy"} onClick={()=>setTab("legacy")}>Mis textos</button></nav>
     <div hidden={tab!=="master"}><MasterEditor userId={userId}/></div>
+    <div hidden={tab!=="variant"}><VariantEditor userId={userId}/></div>
     <div hidden={tab!=="legacy"}><PromptsEditor userId={userId}/></div>
   </div>
 }
@@ -54,9 +57,9 @@ function MasterEditor({userId}:{userId:string}){
   function save(){try{localStorage.setItem(storageKey(userId),JSON.stringify(drafts));setMessage("Configuración y textos guardados en este navegador.");setFailed(false);}catch{setMessage("No se pudo guardar. Copiá el prompt para conservarlo.");setFailed(true);}}
   async function copy(){try{await navigator.clipboard.writeText(text);setMessage("Prompt completo copiado. Pegalo en ChatGPT y adjuntá las referencias elegidas.");setFailed(false);}catch{setMode("full");setMessage("No se pudo copiar automáticamente. Seleccioná el texto y copialo.");setFailed(true);}}
   const currentCategory=categories.find(item=>item.id===category)!;
-  const refs=["Maniquí invisible obligatorio",...(config.printRef==="Sí"?["Estampado original"]:[]),...(config.modelRef==="Sí"?["Modelo de referencia"]:[]),...(rearVisible(config)&&config.backRef==="Sí"?["Vista posterior de la prenda"]:[])];
+  const refs=[(config.primaryRef??"Maniquí invisible")+" (obligatoria)",...(config.printRef==="Sí"?["Estampado original"]:[]),...(config.modelRef==="Sí"&&config.primaryRef!=="Modelo vistiendo la prenda"?["Modelo de referencia"]:[]),...(rearVisible(config)&&config.backRef==="Sí"?["Vista posterior de la prenda"]:[])];
   return <div className={styles.page}>
-    <header className={styles.heading}><span className={styles.eyebrow}>SAEL · HERRAMIENTAS</span><h2>Prompt Maestro</h2><p>Configurá la fotografía y copiá el texto completo para generar la imagen en ChatGPT.</p></header>
+    <header className={styles.heading}><span className={styles.eyebrow}>SAEL · HERRAMIENTAS</span><h2>Crear imagen base</h2><p>Usá el prompt maestro completo para la primera fotografía del producto.</p></header>
     <nav className={styles.categories} aria-label="Categorías">
       {(["Buzos","Remeras"] as const).map(garment=><section className={styles.category} key={garment}><h3>{garment}</h3><div className={styles.audiences}>{categories.filter(item=>item.garment===garment).map(item=><button key={item.id} type="button" disabled={!ready} aria-pressed={category===item.id} onClick={()=>{setCategory(item.id);setMode("config");setMessage("");}}>{item.audience}</button>)}</div></section>)}
     </nav>
