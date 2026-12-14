@@ -16,7 +16,9 @@ export function splitPrompt(text: string): PromptBlock[] {
   if (!text) return [];
   const starts: Array<{ start: number; number: string; heading: string }> = [];
   const lines = text.matchAll(/^[^\r\n]+/gm);
+  const hasMarkdownSections = [...text.matchAll(/^##\s+\d{1,3}\s*[.)\]:\-–—]/gm)].length >= 2;
   for (const line of lines) {
+    if (hasMarkdownSections && !/^##\s+\d{1,3}\s*[.)\]:\-–—]/.test(line[0])) continue;
     const match = line[0].match(/^(?: {0,3})(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:(\d{1,3})[ \t]*(?:[.)\]:\-–—]|(?:\uFE0F?\u20E3))|([🔟]))[ \t]*(.*)$/u);
     if (!match) continue;
     const number = match[1] ?? "10";
