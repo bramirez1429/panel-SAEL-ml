@@ -34,6 +34,8 @@ function MasterEditor({userId}:{userId:string}){
   const [mode,setMode]=useState<"config"|"full"|"sections">("config");
   const [message,setMessage]=useState("");
   const [failed,setFailed]=useState(false);
+  const [copied,setCopied]=useState(0);
+  useEffect(()=>{if(!copied)return;const timeout=window.setTimeout(()=>setCopied(0),3500);return ()=>window.clearTimeout(timeout);},[copied]);
   useEffect(()=>{
     const next=initial();
     try{
@@ -46,6 +48,8 @@ function MasterEditor({userId}:{userId:string}){
   const {config,edited}=current;
   const generated=useMemo(()=>renderMaster(category,buildMaster(category,config)),[category,config]);
   const text=edited??generated;
+  const [copiedText,setCopiedText]=useState<string|null>(null);
+  const showCopied=!!copied&&copiedText===text;
   const blocks=useMemo(()=>splitPrompt(text),[text]);
   const groups=useMemo(()=>fieldGroups(category,config),[category,config]);
   function update(key:string,value:string){
@@ -55,7 +59,7 @@ function MasterEditor({userId}:{userId:string}){
   function edit(value:string){setDrafts(old=>({...old,[category]:{...old[category],edited:value}}));setMessage("");}
   function reset(){if(edited!==null&&!window.confirm("¿Restaurar el texto generado y descartar los cambios manuales?"))return;setDrafts(old=>({...old,[category]:{...old[category],edited:null}}));setMessage("Texto regenerado.");}
   function save(){try{localStorage.setItem(storageKey(userId),JSON.stringify(drafts));setMessage("Configuración y textos guardados en este navegador.");setFailed(false);}catch{setMessage("No se pudo guardar. Copiá el prompt para conservarlo.");setFailed(true);}}
-  async function copy(){try{await navigator.clipboard.writeText(text);setMessage("Prompt completo copiado. Pegalo en ChatGPT y adjuntá las referencias elegidas.");setFailed(false);}catch{setMode("full");setMessage("No se pudo copiar automáticamente. Seleccioná el texto y copialo.");setFailed(true);}}
+  async function copy(){setCopied(0);try{await navigator.clipboard.writeText(text);setMessage("");setFailed(false);setCopiedText(text);setCopied(n=>n+1);}catch{setMode("full");setMessage("No se pudo copiar automáticamente. Seleccioná el texto y copialo.");setFailed(true);}}
   const currentCategory=categories.find(item=>item.id===category)!;
   const refs=[(config.primaryRef??"Maniquí invisible")+" (obligatoria)",...(config.printRef==="Sí"?["Estampado original"]:[]),...(config.modelRef==="Sí"&&config.primaryRef!=="Modelo vistiendo la prenda"?["Modelo de referencia"]:[]),...(rearVisible(config)&&config.backRef==="Sí"?["Vista posterior de la prenda"]:[])];
   return <div className={styles.page}>
@@ -64,7 +68,8 @@ function MasterEditor({userId}:{userId:string}){
       {(["Buzos","Remeras"] as const).map(garment=><section className={styles.category} key={garment}><h3>{garment}</h3><div className={styles.audiences}>{categories.filter(item=>item.garment===garment).map(item=><button key={item.id} type="button" disabled={!ready} aria-pressed={category===item.id} onClick={()=>{setCategory(item.id);setMode("config");setMessage("");}}>{item.audience}</button>)}</div></section>)}
     </nav>
     <section className={styles.editor}>
-      <div className={styles.editorHeading}><div><h3>{currentCategory.garment} · {currentCategory.audience}</h3><p>{blocks.filter(b=>b.number!==null).length} apartados · {text.length.toLocaleString("es-AR")} caracteres{edited!==null?" · Editado manualmente":""}</p></div><div className={styles.actions}><button type="button" className={styles.secondary} disabled={!ready} onClick={save}>Guardar</button><button type="button" className={styles.primary} disabled={!ready||!text} onClick={()=>void copy()}>Copiar prompt completo</button></div></div>
+      <div className={styles.editorHeading}><div><h3>{currentCategory.garment} · {currentCategory.audience}</h3><p>{blocks.filter(b=>b.number!==null).length} apartados · {text.length.toLocaleString("es-AR")} caracteres{edited!==null?" · Editado manualmente":""}</p></div><div className={styles.actions}><button type="button" className={styles.secondary} disabled={!ready} onClick={save}>Guardar</button><button type="button" className={styles.primary} disabled={!ready||!text} onClick={()=>void copy()}>{showCopied?"✓ Copiado":"Copiar prompt completo"}</button></div></div>
+      {showCopied?<div role="status" className={styles.copySuccess}>✓ Has copiado el nuevo prompt.</div>:null}
       <div className={styles.modes}><button type="button" aria-pressed={mode==="config"} onClick={()=>setMode("config")}>Configuración</button><button type="button" aria-pressed={mode==="full"} onClick={()=>setMode("full")}>Ver prompt completo</button><button type="button" aria-pressed={mode==="sections"} onClick={()=>setMode("sections")}>Editar por apartados</button></div>
       {!ready?<div className={styles.loading}>Cargando configuración…</div>:mode==="config"?<>
         {edited!==null?<div className={styles.masterNotice}>El prompt tiene cambios manuales. Cambiar un select requerirá confirmar la regeneración. <button type="button" className={styles.secondary} onClick={reset}>Restaurar texto generado</button></div>:null}

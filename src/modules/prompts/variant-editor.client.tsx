@@ -10,6 +10,8 @@ export function VariantEditor({userId}:{userId:string}){
   const [ready,setReady]=useState(false);
   const [feedback,setFeedback]=useState("");
   const [failed,setFailed]=useState(false);
+  const [copied,setCopied]=useState(0);
+  useEffect(()=>{if(!copied)return;const timeout=window.setTimeout(()=>setCopied(0),3500);return ()=>window.clearTimeout(timeout);},[copied]);
   useEffect(()=>{
     try{const raw=localStorage.getItem(key);if(raw){const saved=JSON.parse(raw);setConfig(normalizeVariant(saved.config));setEdited(typeof saved.edited==="string"?saved.edited:null);}}
     catch{setFeedback("No se pudo recuperar la configuración.");setFailed(true);}
@@ -17,12 +19,15 @@ export function VariantEditor({userId}:{userId:string}){
   },[key]);
   const generated=useMemo(()=>buildVariant(config),[config]);
   const text=edited??generated;
+  const [copiedText,setCopiedText]=useState<string|null>(null);
+  const showCopied=!!copied&&copiedText===text;
   function change(k:string,v:string){
     if(edited!==null&&!window.confirm("Cambiar una opción regenerará el texto editado. ¿Continuar?"))return;
     setConfig(old=>normalizeVariant({...old,[k]:v}));setEdited(null);setFeedback("");
   }
   async function copy(){
-    try{await navigator.clipboard.writeText(text);setFeedback("Prompt copiado. Pegalo en el mismo chat donde generaste la imagen.");setFailed(false);}
+    setCopied(0);
+    try{await navigator.clipboard.writeText(text);setFeedback("");setFailed(false);setCopiedText(text);setCopied(n=>n+1);}
     catch{setFeedback("No se pudo copiar. Seleccioná el texto y copialo manualmente.");setFailed(true);}
   }
   function save(){
@@ -42,8 +47,9 @@ export function VariantEditor({userId}:{userId:string}){
       <div className={styles.variantOutput}>
         <div className={styles.editorHeading}><h3>Prompt corto</h3><span className={styles.variantCount}>{text.length.toLocaleString("es-AR")} caracteres</span></div>
         <textarea aria-label="Prompt corto editable" rows={10} value={text} spellCheck={false} onChange={e=>{setEdited(e.target.value);setFeedback("");}}/>
-        <div className={styles.actions}><button type="button" className={styles.primary} disabled={!text.trim()} onClick={()=>void copy()}>Copiar prompt</button><button type="button" className={styles.secondary} onClick={save}>Guardar</button>{edited!==null?<button type="button" className={styles.secondary} onClick={()=>{setEdited(null);setFeedback("");}}>Regenerar texto</button>:null}<button type="button" className={styles.secondary} onClick={()=>{if(edited!==null&&!window.confirm("¿Descartar el texto editado y reiniciar?"))return;setConfig(initialVariant());setEdited(null);setFeedback("");}}>Restablecer</button></div>
+        <div className={styles.actions}><button type="button" className={styles.primary} disabled={!text.trim()} onClick={()=>void copy()}>{showCopied?"✓ Copiado":"Copiar prompt"}</button><button type="button" className={styles.secondary} onClick={save}>Guardar</button>{edited!==null?<button type="button" className={styles.secondary} onClick={()=>{setEdited(null);setFeedback("");}}>Regenerar texto</button>:null}<button type="button" className={styles.secondary} onClick={()=>{if(edited!==null&&!window.confirm("¿Descartar el texto editado y reiniciar?"))return;setConfig(initialVariant());setEdited(null);setFeedback("");}}>Restablecer</button></div>
       </div>
+      {showCopied?<div role="status" className={styles.copySuccess}>✓ Has copiado el nuevo prompt.</div>:null}
       {feedback?<span role="status" className={failed?styles.error:styles.success}>{feedback}</span>:null}
     </>}
   </section>
