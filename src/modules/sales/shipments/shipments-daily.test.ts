@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dispatchDay, groupDispatchDays, groupUpcomingShipments, isLateShipment, nextDispatchDay, previousDispatchDay } from "./shipments-daily";
+import { countFlexToDispatch, dispatchDay, groupDispatchDays, groupUpcomingShipments, isLateShipment, nextDispatchDay, previousDispatchDay } from "./shipments-daily";
 import type { Shipment } from "./shipments.model";
 
 /** Genera un envío mínimo para comprobar la clasificación de plazos. */
@@ -40,6 +40,19 @@ describe("dispatch days", () => {
     newer.orders = [{ orderId: "2", shipmentId: "2", soldAt: "2026-12-11T18:00:00Z", completedAt: null, cancelled: false, lines: [] }];
     expect(groupDispatchDays([older, newer], "2026-12-12").today).toEqual([newer, older]);
     expect(groupUpcomingShipments([older, newer])[0]?.[1]).toEqual([newer, older]);
+  });
+  it("cuenta solo paquetes Flex de hoy pendientes de despacho, sin duplicar", () => {
+    const flex = { ...shipment("1", "2026-12-12"), logistic: "self_service" };
+    const prepared = { ...flex, key: "2", shipmentId: "2", orders: [{ orderId: "2", soldAt: "2026-12-12T10:00:00Z", shipmentId: "2", completedAt: "2026-12-12T12:00:00Z", cancelled: false, lines: [] }] };
+    const today = groupDispatchDays([flex, flex, prepared,
+      { ...flex, key: "3", shipmentId: "3", status: "cancelled" },
+      { ...flex, key: "4", shipmentId: "4", stage: "TRANSIT", status: "shipped" },
+      { ...flex, key: "5", shipmentId: "5", logistic: "drop_off" },
+      { ...flex, key: "6", shipmentId: "6", deadline: "2026-12-13" },
+      { ...flex, key: "7", shipmentId: "7", substatus: "picked_up" },
+    ], "2026-12-12").today;
+    expect(countFlexToDispatch(today)).toBe(2);
+    expect(countFlexToDispatch([])).toBe(0);
   });
   it("agrupa fechas futuras y marca solo envíos pendientes vencidos", () => {
     const late = shipment("1", "2026-12-11T20:00:00Z", "OVERDUE");

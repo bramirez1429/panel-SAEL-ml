@@ -1,7 +1,7 @@
 import { ShipmentPhoto } from "./shipment-photo.client";
 import { ShipmentCustomer } from "./shipment-customer.client";
 import styles from "../operations/sales-operations.module.css";
-import { groupDispatchDays, groupUpcomingShipments, isLateShipment } from "./shipments-daily";
+import { countFlexToDispatch, groupDispatchDays, groupUpcomingShipments, isLateShipment } from "./shipments-daily";
 import { logisticsLabel, shippingStatus, type Shipment, type ShipmentsData } from "./shipments.model";
 import { ShipmentTabs } from "./shipments-tabs.client";
 import { ShipmentsSkeleton } from "./shipments-skeleton";
@@ -118,7 +118,7 @@ export function DailyShipments({ data, error, loading = false, reload }: {
   const groups = data ? groupDispatchDays(data.shipments, data.today) : null;
   return (
     <ShipmentPreparationProvider snapshot={data?.fetchedAt ?? ""}>
-    <ShipmentTabs todayCount={groups?.today.length} tomorrowCount={groups?.tomorrow.length} yesterdayCount={groups?.yesterday.length} upcomingCount={groups?.upcoming.length}
+    <ShipmentTabs flexCount={groups ? countFlexToDispatch(groups.today) : undefined} flexPartial={Boolean(data?.truncated || data?.unparsed || groups?.missing.length)} todayCount={groups?.today.length} tomorrowCount={groups?.tomorrow.length} yesterdayCount={groups?.yesterday.length} upcomingCount={groups?.upcoming.length}
       today={groups ? <ShipmentList shipments={groups.today} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} allowPreparation /> : null}
       tomorrow={groups ? <ShipmentList shipments={groups.tomorrow} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}
       yesterday={groups ? <ShipmentList shipments={groups.yesterday} now={data!.fetchedAt} preparationUnavailable={Boolean(data?.preparationUnavailable)} /> : null}

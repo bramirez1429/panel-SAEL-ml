@@ -149,3 +149,10 @@
 
 .customerDetails { display: grid; gap: 5px; min-width: 0; justify-items: start; }
 .customer .customerNickname { font-size: 13px; font-weight: 600; color: #536581; }
+
+/* Indicador compacto de los Flex que quedan para el despacho de hoy. */
+.flexCounter { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; width: fit-content; max-width: 100%; padding: 7px 11px; border: 1px solid #d3e9da; border-radius: 9px; background: #f0f8f3; color: #126344; font-size: 12px; }
+.flexCounter strong { font-size: 18px; line-height: 1.2; font-weight: 750; font-variant-numeric: tabular-nums; }
+.flexCounter svg { flex-shrink: 0; }
+.flexCounterSkeleton { display: inline-block; width: 55px; height: 18px; border-radius: 5px; background: linear-gradient(90deg,#dceee2 25%,#f4faf6 50%,#dceee2 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite linear; }
+@media (prefers-reduced-motion: reduce) { .flexCounterSkeleton { animation: none; } }

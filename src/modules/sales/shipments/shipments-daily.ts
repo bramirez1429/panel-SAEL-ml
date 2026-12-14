@@ -70,3 +70,16 @@ export function isLateShipment(shipment: Shipment, now: string): boolean {
   if (/^\d{4}-\d{2}-\d{2}$/.test(deadline)) return deadline < argentinaOrderDay(now);
   return Date.parse(deadline) < Date.parse(now);
 }
+
+/** Cuenta paquetes Flex aún pendientes de despacho, no pedidos ni productos. */
+export function countFlexToDispatch(shipments: readonly Shipment[]): number {
+  const ids = new Set<string>();
+  for (const shipment of shipments) {
+    if (shipment.logistic !== "self_service" || !shipment.shipmentId || preparationStatus(shipment) === "CANCELLED" ||
+      ["TRANSIT", "FINISHED", "MANAGED"].includes(shipment.stage) ||
+      !["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "") ||
+      ["picked_up", "authorized_by_carrier", "in_hub", "dropped_off"].includes(shipment.substatus ?? "")) continue;
+    ids.add(shipment.shipmentId);
+  }
+  return ids.size;
+}
