@@ -143,3 +143,6 @@
 .flexTag { display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 7px; background: #e6f4ec; color: #126344; font-size: 12px; font-weight: 750; white-space: nowrap; }
 .customer { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px; font-size: 13px; color: #536581; overflow-wrap: anywhere; }
 .customer strong { font-size: 14px; color: #273a5e; }
+
+.customerSkeleton { display: inline-block; width: min(145px, 45%); height: 14px; align-self: center; border-radius: 5px; background: linear-gradient(90deg,#e9eef5 25%,#f8fafc 50%,#e9eef5 75%); background-size: 200% 100%; animation: shimmer 1.5s infinite linear; }
+@media (prefers-reduced-motion: reduce) { .customerSkeleton { animation: none; } }

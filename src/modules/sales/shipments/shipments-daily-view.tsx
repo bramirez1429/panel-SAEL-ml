@@ -1,4 +1,5 @@
 import { ShipmentPhoto } from "./shipment-photo.client";
+import { ShipmentCustomer } from "./shipment-customer.client";
 import styles from "../operations/sales-operations.module.css";
 import { groupDispatchDays, groupUpcomingShipments, isLateShipment } from "./shipments-daily";
 import { logisticsLabel, shippingStatus, type Shipment, type ShipmentsData } from "./shipments.model";
@@ -74,7 +75,7 @@ function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation 
         </div>
         <span className={local.status} data-late={late}>{late ? "Despacho atrasado" : shippingStatus(shipment)}</span>
       </div>
-      <div className={local.customer}><span>{buyerNames ? "Cliente:" : shipment.recipientName ? "Destinatario:" : "Cliente:"}</span> <strong>{buyerNames || shipment.recipientName || "Nombre no informado"}</strong></div>
+      <ShipmentCustomer key={shipment.key + ":" + now} buyerName={buyerNames} recipientName={shipment.recipientName ?? null} orderId={shipment.orders[0]?.orderId ?? null} />
       <div className={local.productMeta}><span className={local.productTag}>{productCount} {productCount === 1 ? "producto" : "productos"}</span></div>
       <div className={local.deadline} data-late={late}><ShipmentIcon name="clock" /><span>Despachar hasta <strong>{formatDeadline(shipment.deadline)}</strong></span></div>
       {canPrepare && !preparationUnavailable ? <ShipmentPreparationStatus orders={activeOrders} /> : null}
