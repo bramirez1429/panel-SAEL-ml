@@ -44,6 +44,7 @@ export const dashboardSections = [
   { href: "/pedidos", title: "Pedidos", icon: createElement(ShoppingCartOutlined) },
   { href: "/usuarios", title: "Usuarios", icon: createElement(TeamOutlined) },
   { href: "/integraciones", title: "Integraciones", icon: createElement(ApiOutlined) },
+  { href: "/prompts", title: "Prompts", icon: createElement(FileTextOutlined) },
   { href: "/catalogo/imagenes", title: "Imágenes del catálogo", icon: createElement(PictureOutlined) },
 ] as const satisfies readonly DashboardSection[];
 

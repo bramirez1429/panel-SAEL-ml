@@ -75,6 +75,15 @@ export default async function DashboardPage() {
         <span className={styles.calculatorArrow} aria-hidden="true">→</span>
       </Link>
 
+      <Link href="/prompts" className={styles.calculatorCard}>
+        <span className={styles.calculatorIcon} aria-hidden="true">▤</span>
+        <span className={styles.calculatorText}>
+          <strong>Prompts</strong>
+          <span>Buzos y remeras para niña y mujer. Pegá, editá y copiá tus prompts.</span>
+        </span>
+        <span className={styles.calculatorArrow} aria-hidden="true">→</span>
+      </Link>
+
       <div className={styles.lowerGrid}>
         <DashboardTasks />
 
