@@ -2,7 +2,7 @@
 import { useEffect,useMemo,useState } from "react";
 import { categories, type CategoryId, splitPrompt, replaceBlock } from "./prompts.model";
 import { buildMaster, renderMaster, defaultConfig, normalizeConfig, fieldGroups, changeConfig, rearVisible, type Config, type Field } from "./master-config";
-import { VariantEditor } from "./variant-editor.client";
+
 import { PromptsEditor } from "./prompts-editor.client";
 import styles from "./prompts.module.css";
 
@@ -32,10 +32,10 @@ const LEGACY_FINGERPRINTS=[[["7180c5a3","11e322fb"],["41715a52","f1758e1"],["195
 function fingerprint(value:string){let hash=2166136261;for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);return (hash>>>0).toString(16);}
 const saelColors=[["Blanco","#FFFFFF"],["Rojo SAEL","#E70012"],["Marrón chocolate","#6B3F32"],["Bordó vino","#902333"],["Negro","#171717"],["Gris melange","#B0B0B0"],["Rosa empolvado","#DC9B99"],["Caramelo medio","#A3694F"],["Caramelo claro","#AB7155"],["Azul Aero","#416477"],["Crema manteca","#F5E9CF"],["Crema natural","#F2EFE7"],["Lila pastel suave","#CEC3E3"],["Rosa bebé pastel","#F2C1CD"]] as const;
 const palette=["Conservar original",...saelColors.map(([name,hex])=>name+" "+hex),"Personalizado"];
-const poses=["Parada, pose comercial natural","Parada, nueva pose comercial","Parada, frontal","Parada, mano en la cadera","Sentada","Caminando","Movimiento espontáneo","Apoyada","Personalizada"];
+const poses=["Parada, pose comercial natural","Parada, nueva pose comercial","Parada, frontal","Parada, mano en la cadera","Sentada","Caminando","Movimiento espontáneo","Apoyada","Una mano cerca del bolsillo","Brazos relajados","Personalizada"];
 const frames=["Cuerpo completo","Medio cuerpo","Solo remera","Detalle del estampado","Detalle del escote","Detalle de confección","Personalizado"];
-const orientations=["Frontal","Ligeramente girada","Tres cuartos","Perfil","Espalda"];
-const scenes=["Interior moderno y luminoso","Casa — interior","Estudio blanco","Fondo neutro","Pared de ladrillos blancos","Parque","Jardín","Exterior urbano","Terraza","Local comercial","Personalizado"];
+const orientations=["Frontal","Ligeramente girada","Tres cuartos","Perfil","Espalda","Tres cuartos de espalda"];
+const scenes=["Interior moderno y luminoso","Casa — interior","Casa — exterior","Estudio blanco","Fondo neutro","Pared de ladrillos blancos","Parque","Parque con árboles","Plaza","Jardín","Exterior urbano","Exterior al aire libre","Cine","Calle urbana","Terraza","Patio o terraza","Playa","Bosque","Montaña","Local comercial","Personalizado"];
 function controls(mode:UniversalMode):Control[]{
  const creating=mode==="create", keep=(v:string)=>creating?v:"Conservar", options=(a:string[])=>creating?a:["Conservar",...a];
  const c=(group:string,key:string,label:string,initial:string,opts?:string[],multiline=false):Control=>({group,key,label,initial,options:opts,multiline});
@@ -49,10 +49,10 @@ function controls(mode:UniversalMode):Control[]{
  c("Estampado","technique","Técnica","DTF / Según referencia"),c("Estampado","printSize","Tamaño","Conservar original"),c("Estampado","printCm","Medida en centímetros","Según referencia"),c("Estampado","printPosition","Ubicación","Conservar original"),c("Estampado","printDistance","Distancia al cuello","Según referencia"),c("Estampado","printColors","Colores del diseño","Conservar originales")
  ]:[]),
  c("Referencias","printRef","Archivo original del estampado","Opcional",["Opcional","Adjunto","No adjunto"]),c("Referencias","colorRef","Referencia cromática","Opcional",["Opcional","Adjunta","No adjunta"]),c("Referencias","backRef","Vista posterior","Opcional",["Opcional","Adjunta","No adjunta"]),
- c("Postura y encuadre","pose","Postura",keep(poses[0]),options(poses)),c("Postura y encuadre","poseCustom","Postura personalizada","",undefined,true),c("Postura y encuadre","orientation","Orientación",keep("Ligeramente girada"),options(orientations)),c("Postura y encuadre","frame","Encuadre",keep("Medio cuerpo"),options(frames)),c("Postura y encuadre","frameCustom","Encuadre personalizado","",undefined,true),c("Postura y encuadre","detail","Zona de detalle",keep("No corresponde"),options(["No corresponde","Escote","Cuello","Manga","Costura","Dobladillo","Algodón","Estampado","Personalizada"])),c("Postura y encuadre","expression","Expresión",keep("Sonrisa amplia mostrando los dientes"),options(["Sonrisa amplia mostrando los dientes","Sonrisa suave y natural","Alegre y espontánea","Expresión natural y relajada","Personalizada"])),c("Postura y encuadre","hands","Posición de las manos",keep("Automática según postura")),c("Postura y encuadre","gaze","Dirección de mirada",keep("Hacia la cámara")),
+ c("Postura y encuadre","pose","Postura",creating?(poses[0]??"Parada, pose comercial natural"):"Nueva pose natural distinta",options(creating?poses:["Nueva pose natural distinta",...poses])),c("Postura y encuadre","poseCustom","Postura personalizada","",undefined,true),c("Postura y encuadre","orientation","Orientación",keep("Ligeramente girada"),options(orientations)),c("Postura y encuadre","frame","Encuadre",keep("Medio cuerpo"),options(frames)),c("Postura y encuadre","frameCustom","Encuadre personalizado","",undefined,true),c("Postura y encuadre","detail","Zona de detalle",keep("No corresponde"),options(["No corresponde","Escote","Cuello","Manga","Costura","Dobladillo","Algodón","Estampado","Personalizada"])),c("Postura y encuadre","expression","Expresión",keep("Sonrisa amplia mostrando los dientes"),options(["Sonrisa amplia mostrando los dientes","Sonrisa suave y natural","Alegre y espontánea","Expresión natural y relajada","Personalizada"])),c("Postura y encuadre","hands","Posición de las manos",keep("Automática según postura")),c("Postura y encuadre","gaze","Dirección de mirada",keep("Hacia la cámara")),
  c("Prenda","color","Color de la prenda","Conservar original",palette),c("Prenda","hex","Código HEX o color personalizado",""),
- c("Vestimenta complementaria","jean","Color del jean",keep("Azul índigo medio"),options(["Azul índigo medio","Azul claro","Azul oscuro","Negro","Blanco","Personalizado"])),c("Vestimenta complementaria","cut","Corte del jean",keep("Recto"),options(["Recto","Mom jean","Wide leg","Slim","Personalizado"])),c("Vestimenta complementaria","rise","Tiro",keep("Natural según edad y contextura")),c("Vestimenta complementaria","wash","Lavado",keep("Suave y uniforme")),c("Vestimenta complementaria","finish","Acabado",keep("Compacto, mate y visualmente limpio")),c("Vestimenta complementaria","shoes","Calzado",keep("Zapatillas blancas"),options(["Zapatillas blancas","Zapatillas negras","Sandalias","Mocasines","Personalizado"])),c("Vestimenta complementaria","accessories","Accesorios",keep("Ninguno"),options(["Ninguno","Aros discretos","Anillo","Pulsera","Reloj","Personalizados"])),
- c("Escenario y fotografía","scene","Escenario",keep(scenes[0]),options(scenes)),c("Escenario y fotografía","sceneCustom","Escenario personalizado","",undefined,true),c("Escenario y fotografía","seat","Asiento",keep("Automático según postura")),c("Escenario y fotografía","light","Iluminación",keep("Blanca neutra, suave y difusa")),c("Escenario y fotografía","format","Formato",keep("Vertical 4:5"),options(["Vertical 4:5","Cuadrado 1:1","Vertical 9:16","Horizontal 16:9","Personalizado"])),c("Escenario y fotografía","resolution","Resolución","Máxima disponible"),c("Escenario y fotografía","quantity","Cantidad","Una fotografía"),c("Escenario y fotografía","extra","Indicaciones adicionales","",undefined,true)
+ c("Vestimenta complementaria","pants","Ropa inferior",keep("Jean clásico"),options(["Jean clásico","Jean recto azul","Jean azul claro","Jean negro","Jean wide leg","Pantalón de vestir / profesional","Pantalón recto","Pantalón de lino","Jogger","Short","Pollera","Personalizado"])),c("Vestimenta complementaria","jean","Color del jean",keep("Azul índigo medio"),options(["Azul índigo medio","Azul claro","Azul oscuro","Negro","Blanco","Personalizado"])),c("Vestimenta complementaria","cut","Corte del jean",keep("Recto"),options(["Recto","Mom jean","Wide leg","Slim","Personalizado"])),c("Vestimenta complementaria","rise","Tiro",keep("Natural según edad y contextura")),c("Vestimenta complementaria","wash","Lavado",keep("Suave y uniforme")),c("Vestimenta complementaria","finish","Acabado",keep("Compacto, mate y visualmente limpio")),c("Vestimenta complementaria","shoes","Calzado",keep("Zapatillas blancas"),options(["Zapatillas blancas","Zapatillas negras","Zapatillas deportivas","Sandalias","Mocasines","Botitas","Personalizado"])),c("Vestimenta complementaria","accessories","Accesorios",keep("Ninguno"),options(["Ninguno","Aros discretos","Anillo","Pulsera","Reloj","Personalizados"])),
+ c("Escenario y fotografía","scene","Escenario",keep(scenes[0]??"Interior moderno y luminoso"),options(scenes)),c("Escenario y fotografía","sceneCustom","Escenario personalizado","",undefined,true),c("Escenario y fotografía","seat","Asiento",keep("Automático según postura")),c("Escenario y fotografía","focus","Nitidez del fondo",keep("Desenfoque suave"),options(["Fondo nítido, sin desenfoque","Todo en foco","Desenfoque suave","Bokeh","Personalizado"])),c("Escenario y fotografía","light","Iluminación",keep("Blanca neutra, suave y difusa")),c("Escenario y fotografía","format","Formato",keep("Vertical 4:5"),options(["Vertical 4:5","Cuadrado 1:1","Vertical 9:16","Horizontal 16:9","Personalizado"])),c("Escenario y fotografía","resolution","Resolución","Máxima disponible"),c("Escenario y fotografía","quantity","Cantidad","Una fotografía"),c("Escenario y fotografía","extra","Indicaciones adicionales","",undefined,true)
  ];
 }
 type UniversalDraft={values:Values;points:Point[];templateVersion:2};
@@ -61,7 +61,7 @@ function hydrate(mode:UniversalMode,raw:unknown):UniversalDraft{
  const base=defaults(mode);if(!raw||typeof raw!=="object")return base;
  const saved=raw as Partial<UniversalDraft>;
  for(const k of Object.keys(base.values)){if(typeof saved.values?.[k]==="string")base.values[k]=saved.values[k];}
- const previous=base.values.color;
+ const previous=base.values.color??"Conservar original";
  if(!palette.includes(previous)){
   const aliases:Record<string,string>={"Gris":"Gris melange #B0B0B0","Azul Aedo":"Azul Aero #416477","Marrón chocolate claro":"Marrón chocolate #6B3F32","Lila":"Lila pastel suave #CEC3E3","Rosa":"Rosa bebé pastel #F2C1CD"};
   const match=saelColors.find(([name])=>name===previous);
@@ -71,7 +71,7 @@ function hydrate(mode:UniversalMode,raw:unknown):UniversalDraft{
  }
  if(Array.isArray(saved.points)&&saved.points.length===base.points.length&&saved.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(v=>typeof v==="string"))){
   if(saved.templateVersion===2)base.points=saved.points;
-  else{const old=LEGACY_FINGERPRINTS[mode==="create"?0:1];base.points=base.points.map((point,i):Point=>[fingerprint(saved.points![i][0])===old[i][0]?point[0]:saved.points![i][0],fingerprint(saved.points![i][1])===old[i][1]?point[1]:saved.points![i][1]]);}
+  else{const old=LEGACY_FINGERPRINTS[mode==="create"?0:1];base.points=base.points.map((point,i):Point=>{const savedPoint=saved.points?.[i],oldPoint=old?.[i];if(!savedPoint||!oldPoint)return point;return [fingerprint(savedPoint[0])===oldPoint[0]?point[0]:savedPoint[0],fingerprint(savedPoint[1])===oldPoint[1]?point[1]:savedPoint[1]];});}
  }
  return base;
 }
@@ -88,15 +88,15 @@ function renderUniversal(mode:UniversalMode,d:UniversalDraft){
   if(line.startsWith("## ")){group=line.slice(3);return line;}
   const match=line.match(/^\*\*([^*]+):\*\* (.*)$/);
   if(!match)return line;
-  const key=FIELD_KEYS[group]?.[match[1]];
+  const key=FIELD_KEYS[group]?.[match[1]??""];
   if(!key||v[key]===undefined)return line;
   used.add(key);
   let val=v[key];
   if(key==="build"&&Number(v.age)<18)val="Natural y correspondiente a su edad";
   if(key==="age"&&/^\d+$/.test(val.trim()))val=val.trim()+" años";
   if(key==="hex"){
-   if(v.color==="Personalizado")val=v.hex;
-   else val=v.color.match(/#[0-9A-Fa-f]{6}$/)?.[0]??"";
+   if(v.color==="Personalizado")val=v.hex??"";
+   else val=(v.color??"").match(/#[0-9A-Fa-f]{6}$/)?.[0]??"";
   }
   if(key==="poseCustom"&&v.pose!=="Personalizada")val="";
   if(key==="frameCustom"&&v.frame!=="Personalizado")val="";
@@ -104,13 +104,13 @@ function renderUniversal(mode:UniversalMode,d:UniversalDraft){
   if(!val.trim())return line;
   const initial=specs.find(f=>f.key===key)?.initial;
   // Keep original wording for equivalent default choices, not for changed settings.
-  if(val===initial&&key!=="product"&&key!=="color")return line;
+  if(val===initial&&key!=="product"&&key!=="color"&&!(key==="pose"&&!creating))return line;
   if(key==="product"&&val==="Automático")return line;
   if(key==="build"&&val==="Delgada natural")return line;
   if(key==="age"&&val==="40 años")return line;
   return "**"+match[1]+":** "+val.trim().replace(/\.$/,"")+".";
  }).join("\n");
- const extras=specs.filter(f=>!used.has(f.key)&&v[f.key]?.trim()&&v[f.key]!==f.initial).map(f=>"**"+f.label.toUpperCase()+":** "+v[f.key].trim().replace(/\.$/,"")+".");
+ const extras=specs.filter(f=>!used.has(f.key)&&v[f.key]?.trim()&&v[f.key]!==f.initial).map(f=>"**"+f.label.toUpperCase()+":** "+(v[f.key]??"").trim().replace(/\.$/,"")+".");
  const fields=extras.length?templateFields.replace(/\nFIN DEL PROMPT/, "\n## CONFIGURACIÓN ADICIONAL\n\n"+extras.join("\n\n")+"\n\nFIN DEL PROMPT"):templateFields;
  return prefix+d.points.map(([title,body],i)=>"## "+String(i+1).padStart(2,"0")+". "+title+"\n\n"+body).join("\n\n")+"\n"+fields;
 }
@@ -118,13 +118,13 @@ export function MasterPromptWorkspace({userId}:{userId:string}){
  const [tab,setTab]=useState<UniversalMode>("create");
  return <div className={styles.page}>
  <header className={styles.heading}><span className={styles.eyebrow}>SAEL · PHOTOGRAPHY STUDIO</span><h2>Prompts de fotografía</h2><p>Dos prompts universales para Mujer y Kids. Configurá, copiá y generá en ChatGPT.</p></header>
- <nav className={styles.workflowTabs} aria-label="Modo de fotografía"><button type="button" aria-pressed={tab==="create"} onClick={()=>setTab("create")}>Crear fotografía</button><button type="button" aria-pressed={tab==="edit"} onClick={()=>setTab("edit")}>Modificar fotografía</button></nav>
+ <nav className={styles.workflowTabs} aria-label="Modo de fotografía"><button type="button" aria-pressed={tab==="create"} onClick={()=>setTab("create")}>Crear fotografía</button><button type="button" aria-pressed={tab==="edit"} onClick={()=>setTab("edit")}>Cambiar pose / modificar fotografía</button></nav>
  <div hidden={tab!=="create"}><UniversalEditor mode="create" userId={userId}/></div>
  <div hidden={tab!=="edit"}><UniversalEditor mode="edit" userId={userId}/></div>
  <details><summary>Mis textos y versiones anteriores</summary><LegacyWorkspace userId={userId}/></details>
  </div>
 }
-function UniversalEditor({mode,userId}:{mode:UniversalMode;userId:string}){
+export function UniversalEditor({mode,userId}:{mode:UniversalMode;userId:string}){
  const [draft,setDraft]=useState<UniversalDraft>(()=>defaults(mode));
  const [ready,setReady]=useState(false),[view,setView]=useState<"config"|"full"|"points">("config");
  const [feedback,setFeedback]=useState(""),[error,setError]=useState(false),[copied,setCopied]=useState("");
@@ -138,7 +138,7 @@ function UniversalEditor({mode,userId}:{mode:UniversalMode;userId:string}){
  function pointChange(i:number,j:0|1,value:string){setDraft(old=>({...old,points:old.points.map((p,n):Point=>n===i?(j===0?[value,p[1]]:[p[0],value]):p)}));setFeedback("");setCopied("");}
  function save(){try{localStorage.setItem(key,JSON.stringify(draft));setFeedback("Configuración y apartados guardados en este navegador.");setError(false);}catch{setFeedback("No se pudo guardar en este navegador.");setError(true);}}
  function resetFields(){if(!window.confirm("¿Restablecer solo los campos? Los puntos técnicos editados se conservarán."))return;setDraft(old=>({...old,values:defaults(mode).values}));setFeedback("");setCopied("");}
- function resetPoint(i:number){const original=defaults(mode).points[i];if(!window.confirm("¿Restaurar este apartado original?"))return;setDraft(old=>({...old,points:old.points.map((p,n)=>n===i?original:p)}));setCopied("");setFeedback("");}
+ function resetPoint(i:number){const original=defaults(mode).points[i];if(!original)return;if(!window.confirm("¿Restaurar este apartado original?"))return;setDraft(old=>({...old,points:old.points.map((p,n)=>n===i?original:p)}));setCopied("");setFeedback("");}
  function resetPoints(){if(!window.confirm("¿Restaurar todos los puntos técnicos? Tus campos no cambiarán."))return;setDraft(old=>({...old,points:defaults(mode).points}));setCopied("");setFeedback("");}
  async function copy(){try{await navigator.clipboard.writeText(text);setCopied(text);setFeedback("");setError(false);}catch{setView("full");setFeedback("No se pudo copiar automáticamente. Seleccioná el texto completo y copialo.");setError(true);}}
  const groups=Array.from(new Set(specs.map(f=>f.group)));
@@ -151,25 +151,25 @@ function UniversalEditor({mode,userId}:{mode:UniversalMode;userId:string}){
  {copied===text?<div role="status" className={styles.copySuccess}>✓ Has copiado el nuevo prompt.</div>:null}
  <nav className={styles.modes} aria-label="Vista del editor"><button type="button" aria-pressed={view==="config"} onClick={()=>setView("config")}>Campos editables</button><button type="button" aria-pressed={view==="full"} onClick={()=>setView("full")}>Ver prompt completo</button><button type="button" aria-pressed={view==="points"} onClick={()=>setView("points")}>Editar puntos técnicos</button></nav>
  {!ready?<div className={styles.loading}>Cargando…</div>:view==="config"?<>
- <div className={styles.masterNotice}>{mode==="create"?"Adjuntá la prenda en ChatGPT. Si adjuntás también una modelo, se conservará su identidad; la edad y contextura de creación se aplican únicamente a una modelo nueva.":"Adjuntá la fotografía aprobada. Todos los campos en Conservar mantienen la misma modelo y producto. Solo se aplican los cambios seleccionados."}</div>
+ <div className={styles.masterNotice}>{mode==="create"?"Adjuntá la prenda en ChatGPT. Si adjuntás también una modelo, se conservará su identidad; la edad y contextura de creación se aplican únicamente a una modelo nueva.":"Usá la última imagen aprobada del mismo chat o adjuntala en otro chat. Se genera y copia siempre SAEL CONTINUITY completo, con sus 20 puntos. Todo campo en Conservar mantiene la referencia original."}</div>
  {basic.filter(g=>groups.includes(g)).map(group=>{const fields=specs.filter(f=>f.group===group&&visible(f));const normal=fields.filter(f=>!advancedKeys.includes(f.key)),advanced=fields.filter(f=>advancedKeys.includes(f.key));return <section key={group} className={styles.masterGroup}><h4>{group}</h4><div className={styles.masterFields}>{normal.map(field)}</div>{advanced.length?<details style={{marginTop:12}}><summary>Más opciones</summary><div className={styles.masterFields} style={{marginTop:12}}>{advanced.map(field)}</div></details>:null}</section>})}
  <div className={styles.actions}><button type="button" className={styles.primary} onClick={()=>setView("full")}>Generar nuevo prompt completo</button><button type="button" className={styles.secondary} onClick={resetFields}>Restablecer campos</button></div>
  </>:view==="full"?<><textarea className={styles.fullText} aria-label="Prompt completo generado" value={text} readOnly spellCheck={false}/><small>Para modificar cualquier punto, usá Editar puntos técnicos. Los campos y el texto se combinan automáticamente.</small></>:<>
  <p className={styles.variantHint}>Editá el título o contenido de cualquier apartado. Cambiar un campo de configuración no borra estas ediciones.</p>
  <label className={styles.masterField}><span>Seleccionar apartado</span><select value={active} onChange={e=>setActive(Number(e.target.value))}>{draft.points.map(([title],i)=><option key={i} value={i}>{String(i+1).padStart(2,"0")}. {title}</option>)}</select></label>
- <section className={styles.block}><label className={styles.masterField}><span>Título del punto {active+1}</span><input value={draft.points[active][0]} onChange={e=>pointChange(active,0,e.target.value)}/></label><label className={styles.masterField} style={{marginTop:12}}><span>Instrucciones</span><textarea rows={Math.max(9,Math.min(22,Math.ceil(draft.points[active][1].length/80)+2))} value={draft.points[active][1]} onChange={e=>pointChange(active,1,e.target.value)} spellCheck={false}/></label></section>
+ <section className={styles.block}><label className={styles.masterField}><span>Título del punto {active+1}</span><input value={(draft.points[active]?.[0]??"")} onChange={e=>pointChange(active,0,e.target.value)}/></label><label className={styles.masterField} style={{marginTop:12}}><span>Instrucciones</span><textarea rows={Math.max(9,Math.min(22,Math.ceil((draft.points[active]?.[1]??"").length/80)+2))} value={(draft.points[active]?.[1]??"")} onChange={e=>pointChange(active,1,e.target.value)} spellCheck={false}/></label></section>
  <div className={styles.actions}><button type="button" className={styles.secondary} disabled={active===0} onClick={()=>setActive(n=>n-1)}>Anterior</button><button type="button" className={styles.secondary} disabled={active===draft.points.length-1} onClick={()=>setActive(n=>n+1)}>Siguiente</button><button type="button" className={styles.secondary} onClick={()=>resetPoint(active)}>Restaurar este punto</button><button type="button" className={styles.secondary} onClick={resetPoints}>Restaurar todos los puntos</button></div>
  </>}
  <div className={styles.footer}><small>Guardado local por usuario y por prompt. No se generan imágenes dentro de SAEL.</small>{feedback?<span role="status" className={error?styles.error:styles.success}>{feedback}</span>:null}</div>
  </section>
 }
 function LegacyWorkspace({userId}:{userId:string}){
-  const [tab,setTab]=useState<"master"|"variant"|"legacy">("master");
+  const [tab,setTab]=useState<"master"|"legacy">("legacy");
   return <div className={styles.page}>
     <header className={styles.heading}><h2>Prompts de fotografía</h2><p>Creá la primera foto o prepará una nueva variante.</p></header>
-    <nav className={styles.workflowTabs} aria-label="Modo de fotografía"><button type="button" aria-pressed={tab==="master"} onClick={()=>setTab("master")}>Crear imagen base</button><button type="button" aria-pressed={tab==="variant"} onClick={()=>setTab("variant")}>Cambiar pose</button><button type="button" aria-pressed={tab==="legacy"} onClick={()=>setTab("legacy")}>Mis textos</button></nav>
+    <nav className={styles.workflowTabs} aria-label="Modo de fotografía"><button type="button" aria-pressed={tab==="master"} onClick={()=>setTab("master")}>Crear imagen base</button><button type="button" aria-pressed={tab==="legacy"} onClick={()=>setTab("legacy")}>Mis textos</button></nav>
     <div hidden={tab!=="master"}><MasterEditor userId={userId}/></div>
-    <div hidden={tab!=="variant"}><VariantEditor userId={userId}/></div>
+
     <div hidden={tab!=="legacy"}><PromptsEditor userId={userId}/></div>
   </div>
 }
