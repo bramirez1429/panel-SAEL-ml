@@ -2,11 +2,13 @@
 
 import { Button, Image, Space, Typography } from "antd";
 import { useId, useState, type ReactNode } from "react";
+import styles from "./publication-promotion-workspace.module.css";
 
 type Props = Readonly<{
   label: string;
   count: number;
   imageUrl: string | null;
+  priceAction?: ReactNode;
   children: ReactNode;
 }>;
 
@@ -19,6 +21,7 @@ export function PublicationWorkspaceVariantGroup({
   label,
   count,
   imageUrl,
+  priceAction,
   children,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
@@ -32,28 +35,15 @@ export function PublicationWorkspaceVariantGroup({
 
   return (
     <section aria-label={`Publicaciones de ${label}`} style={{ width: "100%" }}>
-      <Button
-        type="text"
-        aria-expanded={expanded}
-        aria-controls={hasOpened ? contentId : undefined}
-        aria-label={`${expanded ? "Cerrar" : "Abrir"} ${label}`}
-        onClick={toggle}
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          background: "#f3f7fc",
-          border: "1px solid #e5eaf1",
-          borderRadius: 8,
-          minHeight: 64,
-          height: "auto",
-          padding: "8px 16px",
-          width: "100%",
-          textAlign: "left",
-          whiteSpace: "normal",
-        }}
-      >
-        <Space align="center" size="middle">
+      <div className={styles.variantHeader}>
+        <Button
+          className={styles.variantToggle}
+          type="text"
+          aria-expanded={expanded}
+          aria-controls={hasOpened ? contentId : undefined}
+          aria-label={`${expanded ? "Cerrar" : "Abrir"} ${label}`}
+          onClick={toggle}
+        >
           <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>
           {imageUrl ? (
             <Image
@@ -65,12 +55,15 @@ export function PublicationWorkspaceVariantGroup({
               style={{ borderRadius: 6, objectFit: "cover" }}
             />
           ) : null}
-          <strong>{label}</strong>
-        </Space>
-        <Typography.Text type="secondary">
-          {count} {count === 1 ? "publicación" : "publicaciones"}
-        </Typography.Text>
-      </Button>
+          <Space orientation="vertical" size={0}>
+            <strong>{label}</strong>
+            <Typography.Text type="secondary">
+              {count} {count === 1 ? "publicación" : "publicaciones"}
+            </Typography.Text>
+          </Space>
+        </Button>
+        {priceAction}
+      </div>
       {hasOpened ? (
         <div
           id={contentId}

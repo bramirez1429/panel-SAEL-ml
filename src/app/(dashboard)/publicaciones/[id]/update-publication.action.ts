@@ -166,7 +166,9 @@ function getConfirmedValues(
   const variant = input.target.type === "family" ? detail.variants.find((item) => item.itemId === input.target.itemId) : variationId === null ? null : detail.variants.find((item) => item.id === String(variationId));
   return {
     sku: confirmedSku === undefined ? (variant?.sku ?? (variant ? null : getAttributeValue(detail, "SELLER_SKU"))) : confirmedSku,
-    price: variant?.price?.amount ?? (variant ? null : (detail.price?.from ?? null)),
+    price: input.target.type === "family"
+      ? variant?.standardPrice ?? variant?.price?.amount ?? null
+      : variant?.price?.amount ?? (variant ? null : (detail.price?.from ?? null)),
     stock: variant?.stock ?? (variant ? null : detail.stock),
   };
 }

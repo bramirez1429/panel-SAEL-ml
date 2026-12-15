@@ -546,6 +546,37 @@
   min-width: 0;
 }
 
+.variantHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 10px;
+  background: #f3f7fc;
+  border: 1px solid #e5eaf1;
+  border-radius: 8px;
+}
+
+.variantToggle:global(.ant-btn) {
+  flex: 1 1 230px;
+  min-width: 0;
+  justify-content: flex-start;
+  gap: 12px;
+  height: auto;
+  padding: 4px 6px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.variantPrice:global(.ant-btn) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
+
 .familyHeader {
   display: flex;
   gap: 20px;

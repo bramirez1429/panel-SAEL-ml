@@ -123,6 +123,34 @@ describe("updatePublicationAction", () => {
     expect(mocks.refresh).toHaveBeenCalledWith("MLA-1");
   });
 
+  it("confirma el precio base del MLA elegido aunque tenga una promoción", async () => {
+    mocks.update.mockResolvedValue(true);
+    mocks.refresh.mockResolvedValue({
+      price: { from: 8 },
+      variants: [
+        { itemId: "MLA-2", standardPrice: 15, price: { amount: 11 } },
+        { itemId: "MLA-1", standardPrice: 11, price: { amount: 8 } },
+      ],
+    });
+    const change = { ...input, draft: { ...input.current, price: 11 } };
+    await expect(updatePublicationAction(change)).resolves.toMatchObject({
+      ok: true, confirmed: { price: 11 },
+    });
+  });
+
+  it("no usa el precio general si falta el MLA seleccionado", async () => {
+    mocks.update.mockResolvedValue(true);
+    mocks.refresh.mockResolvedValue({
+      price: { from: 11 },
+      attributes: [],
+      variants: [{ itemId: "MLA-2", price: { amount: 11 } }],
+    });
+    const change = { ...input, draft: { ...input.current, price: 11 } };
+    await expect(updatePublicationAction(change)).resolves.toMatchObject({
+      ok: true, confirmed: { price: null },
+    });
+  });
+
   it("no lee de nuevo si el comando no detecta cambios", async () => {
     mocks.update.mockResolvedValue(false);
     mocks.refresh.mockClear();

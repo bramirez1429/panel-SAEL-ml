@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
@@ -195,7 +195,7 @@ describe("PublicationPromotionWorkspace", () => {
     renderWorkspace(onSearch, onSelect);
     await search(user, "456");
 
-    expect(onSelect).toHaveBeenCalledWith({ familyId: "456", itemIds: ["MLA1", "MLA2"] });
+    expect(onSelect).toHaveBeenCalledWith({ familyId: "456" });
     const familyHeading = await screen.findByRole("heading", { name: "Publicaciones de la familia" });
     expect(familyHeading).toBeInTheDocument();
     expect(screen.getByText("Búsqueda por familia")).toBeInTheDocument();
@@ -284,6 +284,90 @@ describe("PublicationPromotionWorkspace", () => {
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(successfulSave).not.toHaveBeenCalled();
     expect(successfulStatus).not.toHaveBeenCalled();
+  });
+
+  it("guarda solo los precios distintos del color elegido y refresca los talles abiertos", async () => {
+    const user = userEvent.setup();
+    const negro = child("MLA1", "active");
+    const otroTalle = { ...child("MLA2", "active"), standardPrice: 32_999.9 };
+    const blanco = { ...child("MLA3", "active"), title: "Remera Blanco M", attributes: [{ id: "COLOR", name: "Color", value: "Blanco" }] };
+    const children = [negro, otroTalle, blanco];
+    const selection = { type: "family", familyId: "456", familyName: "Remeras", imageUrl: null, children };
+    const onSearch = vi.fn().mockResolvedValue({ status: "success", searchType: "FAMILY", query: "456", items: children });
+    const onSelect = vi.fn()
+      .mockResolvedValueOnce({ status: "success", selection })
+      .mockResolvedValue({ status: "success", selection: {
+        ...selection, children: [{ ...negro, standardPrice: 32_999.9 }, otroTalle, blanco],
+      } });
+    const onSave = vi.fn().mockResolvedValue({ ok: true, confirmed: { price: 32_999.9 } });
+    renderWorkspace(onSearch, onSelect, { onSave });
+    await search(user, "456");
+    await user.click(await screen.findByRole("button", { name: "Abrir Negro" }));
+    await user.click(screen.getByRole("button", { name: "Editar precio de la variante Negro" }));
+    const field = await screen.findByLabelText("Nuevo precio de Negro");
+    expect(field).toHaveValue("");
+    await user.type(field, "32.999,90");
+    await user.click(screen.getByRole("button", { name: "Guardar precio" }));
+    await waitFor(() => expect(screen.getByLabelText("Precio de MLA1")).toHaveValue("32999.9"));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({
+      publicationId: "MLA1",
+      target: { type: "family", familyId: "456", itemId: "MLA1" },
+      current: { sku: negro.sku, stock: negro.stock, price: 45_000 },
+      draft: { sku: negro.sku, stock: negro.stock, price: 32_999.9 },
+    });
+    await user.click(screen.getByRole("button", { name: "Abrir Blanco" }));
+    expect(screen.getByLabelText("Precio de MLA3")).toHaveValue("45000");
+  });
+
+  it("permite cambiar un solo talle sin tocar los demás del mismo color", async () => {
+    const user = userEvent.setup();
+    const children = [child("MLA1", "active"), child("MLA2", "active")];
+    const onSearch = vi.fn().mockResolvedValue({ status: "success", searchType: "FAMILY", query: "456", items: children });
+    const onSelect = vi.fn().mockResolvedValue({
+      status: "success", selection: { type: "family", familyId: "456", familyName: "Remeras", imageUrl: null, children },
+    });
+    const onSave = vi.fn().mockResolvedValue({ ok: true, confirmed: { price: 34_500 } });
+    renderWorkspace(onSearch, onSelect, { onSave });
+    await search(user, "456");
+    await user.click(await screen.findByRole("button", { name: "Abrir Negro" }));
+    const field = screen.getByLabelText("Precio de MLA2");
+    fireEvent.change(field, { target: { value: "34.500" } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(2));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      target: { type: "family", familyId: "456", itemId: "MLA2" },
+      draft: { sku: "SKU-MLA2", stock: 2, price: 34_500 },
+    }));
+    expect(screen.getByLabelText("Precio de MLA1")).toHaveValue("45000");
+  });
+
+  it("no aplica importes inválidos y muestra qué MLA quedó sin confirmar", async () => {
+    const user = userEvent.setup();
+    const children = [child("MLA1", "active"), child("MLA2", "active")];
+    const onSearch = vi.fn().mockResolvedValue({ status: "success", searchType: "FAMILY", query: "456", items: children });
+    const onSelect = vi.fn().mockResolvedValue({
+      status: "success", selection: { type: "family", familyId: "456", familyName: "Remeras", imageUrl: null, children },
+    });
+    const onSave = vi.fn()
+      .mockResolvedValueOnce({ ok: true, confirmed: { price: 30_000 } })
+      .mockResolvedValueOnce({ ok: true, confirmed: { price: 45_000 } });
+    renderWorkspace(onSearch, onSelect, { onSave });
+    await search(user, "456");
+    await user.click(await screen.findByRole("button", { name: "Editar precio de la variante Negro" }));
+    const field = await screen.findByLabelText("Nuevo precio de Negro");
+    const save = screen.getByRole("button", { name: "Guardar precio" });
+    expect(save).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, "0{Enter}");
+    expect(save).toBeDisabled();
+    expect(onSave).not.toHaveBeenCalled();
+    await user.clear(field);
+    await user.type(field, "30000");
+    await user.click(save);
+    expect(await screen.findByText(/Sin confirmar en Mercado Libre · MLA2/)).toBeVisible();
+    expect(onSave).toHaveBeenCalledTimes(2);
   });
 
   it("una búsqueda por MLA muestra solamente esa publicación", async () => {

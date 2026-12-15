@@ -49,6 +49,7 @@ export type PublicationVariant = Readonly<{
   title: string | null;
   thumbnailUrl: string | null;
   status: string | null;
+  standardPrice?: number | null;
   price: Readonly<{
     amount: number;
     currency: string | null;

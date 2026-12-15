@@ -58,6 +58,7 @@ type Props = Readonly<{
   onStatusChange: WorkspaceStatusAction;
   onTitleSave: WorkspaceTitleAction;
   getTiendanubeProductByMlAction?: GetTiendanubeProductByMlAction;
+  priceDisabled?: boolean;
   showFamilyId?: boolean;
   titleTarget?: WorkspaceTitleTarget;
 }>;
@@ -66,14 +67,15 @@ type TiendanubeProductState =
   | Readonly<{ status: "loading" | "unavailable" }>
   | Readonly<{ status: "ready"; product: TiendanubeProductByMl }>;
 
-export function PublicationWorkspaceEditor({ publication, onChanged, onSave, onStatusChange, onTitleSave, getTiendanubeProductByMlAction, showFamilyId = false, titleTarget }: Props) {
+export function PublicationWorkspaceEditor({ publication, onChanged, onSave, onStatusChange, onTitleSave, getTiendanubeProductByMlAction, priceDisabled = false, showFamilyId = false, titleTarget }: Props) {
   const [messageApi, contextHolder] = message.useMessage();
   const [sku, setSku] = useState(publication.sku ?? "");
   const [stock, setStock] = useState<number | null>(publication.stock);
   const [savedSku, setSavedSku] = useState(publication.sku ?? "");
   const [savedStock, setSavedStock] = useState(publication.stock);
-  const [price, setPrice] = useState<number | null>(publication.standardPrice ?? publication.price);
-  const [savedPrice, setSavedPrice] = useState<number | null>(publication.standardPrice ?? publication.price);
+  const basePrice = publication.standardPrice ?? publication.price;
+  const [priceDraft, setPriceDraft] = useState(String(basePrice ?? ""));
+  const [savedPrice, setSavedPrice] = useState(basePrice);
   const [savingField, setSavingField] = useState<"sku" | "stock" | "price" | null>(null);
   const [savedField, setSavedField] = useState<"sku" | "stock" | "price" | null>(null);
   const [status, setStatus] = useState(publication.status);
@@ -81,6 +83,11 @@ export function PublicationWorkspaceEditor({ publication, onChanged, onSave, onS
   const [tiendanubeState, setTiendanubeState] = useState<TiendanubeProductState>(getTiendanubeProductByMlAction ? { status: "loading" } : { status: "unavailable" });
   const target = editTarget(publication);
   const resolvedSize = resolvePublicationSize(publication);
+
+  useEffect(() => {
+    setPriceDraft(String(basePrice ?? ""));
+    setSavedPrice(basePrice);
+  }, [basePrice]);
 
   useEffect(() => {
     let active = true;
@@ -178,15 +185,33 @@ export function PublicationWorkspaceEditor({ publication, onChanged, onSave, onS
   }
 
   async function savePrice() {
-    const nextPrice = price;
-    if (savingField || nextPrice === savedPrice) return;
-    if (nextPrice === null || !Number.isFinite(nextPrice) || nextPrice <= 0) { setPrice(savedPrice); messageApi.error("El precio debe ser mayor a cero."); return; }
-    setSavingField("price"); setSavedField(null);
+    if (priceDisabled || savingField || priceDraft === String(savedPrice ?? "")) return;
+    const nextPrice = parseVariantPrice(priceDraft);
+    if (nextPrice === null || nextPrice === savedPrice) {
+      setPriceDraft(String(savedPrice ?? ""));
+      if (nextPrice === null) messageApi.error("Ingresá un precio mayor a cero con hasta dos decimales.");
+      return;
+    }
+    setSavingField("price");
+    setSavedField(null);
     try {
-      const result = await onSave({ publicationId: publication.itemId, target, current: { sku: savedSku || null, stock: savedStock, price: savedPrice }, draft: { sku: savedSku || null, stock: savedStock, price: nextPrice } });
-      if (!result.ok || result.confirmed.price !== nextPrice) { setPrice(savedPrice); messageApi.error(result.ok ? "No se pudo confirmar el nuevo precio." : result.message); return; }
-      setSavedPrice(nextPrice); await onChanged?.(); showSaved("price");
-    } catch { setPrice(savedPrice); messageApi.error("No se pudo actualizar el precio."); } finally { setSavingField(null); }
+      const current = { sku: savedSku || null, stock: savedStock, price: savedPrice };
+      const result = await onSave({ publicationId: publication.itemId, target, current, draft: { ...current, price: nextPrice } });
+      if (!result.ok || result.confirmed.price !== nextPrice) {
+        setPriceDraft(String(savedPrice ?? ""));
+        messageApi.error(result.ok ? "No se pudo confirmar el nuevo precio." : result.message);
+        return;
+      }
+      setPriceDraft(String(nextPrice));
+      setSavedPrice(nextPrice);
+      await onChanged?.();
+      showSaved("price");
+    } catch {
+      setPriceDraft(String(savedPrice ?? ""));
+      messageApi.error("No se pudo actualizar el precio.");
+    } finally {
+      setSavingField(null);
+    }
   }
 
   async function copyMla() {
@@ -293,9 +318,20 @@ export function PublicationWorkspaceEditor({ publication, onChanged, onSave, onS
                 <Typography.Text id={`ml-edit-${publication.itemId}`} strong>Edición ML</Typography.Text>
                 <div className={styles.editorFields}>
                   <label className={`${styles.editorField} ${styles.priceField}`}>
-                    <span>Precio ML</span>
+                    <span>{publication.model === "SHARED" && publication.legacyVariations?.length ? "Precio ML compartido" : "Precio ML"}</span>
                     <span className={styles.autoSaveField}>
-                      <InputNumber aria-label={`Precio de ${publication.itemId}`} disabled={savingField === "price"} min={0.01} value={price} onBlur={() => void savePrice()} onChange={setPrice} />
+                      <Input
+                        aria-label={`Precio de ${publication.itemId}`}
+                        disabled={priceDisabled || savingField !== null}
+                        inputMode="decimal"
+                        value={priceDraft}
+                        onBlur={() => void savePrice()}
+                        onChange={(event) => setPriceDraft(event.target.value)}
+                        onPressEnter={(event) => event.currentTarget.blur()}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") setPriceDraft(String(savedPrice ?? ""));
+                        }}
+                      />
                       <SaveIndicator field="price" savedField={savedField} savingField={savingField} />
                     </span>
                   </label>
@@ -369,13 +405,22 @@ function promotionLabel(publication: PublicationWorkspaceItem): string {
     : "Promoción activa";
 }
 
+export function parseVariantPrice(draft: string): number | null {
+  const text = draft.trim().replace(/^\$\s*/, "");
+  const amount = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(text) ? text.replaceAll(".", "") : text;
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(amount)) return null;
+  const value = Number(amount.replace(",", "."));
+  return value > 0 && Number.isFinite(value) ? value : null;
+}
+
 function formatPrice(value: number | null, currency: string | null): string {
   if (value === null) return "Sin información";
   try {
     return new Intl.NumberFormat("es-AR", {
       style: "currency",
       currency: currency ?? "ARS",
-      maximumFractionDigits: 0,
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
     }).format(value);
   } catch {
     return String(value);

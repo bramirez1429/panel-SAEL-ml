@@ -59,6 +59,7 @@ function mapFamilyVariant(
     title: variant.title,
     thumbnailUrl: variant.thumbnail,
     status: variant.status,
+    standardPrice: variant.price.standard ?? null,
     price:
       variant.price.current === null
         ? null

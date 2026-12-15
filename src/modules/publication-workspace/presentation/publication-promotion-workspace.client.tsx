@@ -36,6 +36,7 @@ import { compareSizes } from "@/modules/publications/presentation/publication-va
 import { generatePublicationSku } from "@/shared/lib/publication-sku";
 import {
   EditableWorkspaceTitle,
+  parseVariantPrice,
   PublicationWorkspaceEditor,
   type GetTiendanubeProductByMlAction,
   type WorkspaceSaveAction,
@@ -150,10 +151,11 @@ export function PublicationPromotionWorkspace({
           ? result.query
           : result.items[0]?.familyId;
         if (!familyId) return setViewState("empty");
-        await loadSelection({
-          familyId,
-          itemIds: result.items.map(({ itemId }) => itemId),
-        }, version);
+        // Una búsqueda por familia puede devolver solo la primera página de MLA.
+        const request = result.searchType === "FAMILY"
+          ? { familyId }
+          : { familyId, itemIds: result.items.map(({ itemId }) => itemId) };
+        await loadSelection(request, version);
         return;
       }
       if (result.searchType === "TITLE" && result.items.length > 1) {
@@ -583,6 +585,9 @@ function LegacyVariations({ publication, onChanged, onSave }: Readonly<{
   return (
     <section className={styles.legacyVariations}>
       <Typography.Title level={4}>Variantes de la publicación</Typography.Title>
+      <Typography.Text type="secondary">
+        Mercado Libre usa un único precio para todos los talles y colores de esta publicación clásica.
+      </Typography.Text>
       {orderedGroups.map(([color, colorVariations]) => {
         const orderedVariations = [...colorVariations].sort((left, right) => compareSizes(left.size, right.size));
         return (
@@ -783,10 +788,11 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
   onTitleSave: WorkspaceTitleAction;
   getTiendanubeProductByMlAction?: GetTiendanubeProductByMlAction;
 }>) {
-  const [globalOpen, setGlobalOpen] = useState(false);
+  const [variantKey, setVariantKey] = useState<string | null>(null);
+  const [variantDraft, setVariantDraft] = useState("");
   const [globalPrice, setGlobalPrice] = useState<number | null>(null);
-  const [globalProgress, setGlobalProgress] = useState<{ completed: number; total: number; failures: string[] } | null>(null);
-  const [globalApplying, setGlobalApplying] = useState(false);
+  const [progress, setProgress] = useState<{ completed: number; total: number; failures: string[] } | null>(null);
+  const [applying, setApplying] = useState(false);
   const [editingGlobalPrice, setEditingGlobalPrice] = useState(false);
   const globalPriceActionRef = useRef(false);
   const draftGlobalPriceRef = useRef<number | null>(null);
@@ -802,15 +808,16 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
     ...group,
     publications: group.publications.map((child) => originalItems.get(child.itemId) ?? child),
   }));
-  const familyPrices = family.children.map((child) => child.standardPrice ?? child.price);
-  const numericPrices = familyPrices.filter((value): value is number => value !== null && Number.isFinite(value));
-  const currentMinPrice = numericPrices.length > 0 ? Math.min(...numericPrices) : null;
-  const currentMaxPrice = numericPrices.length > 0 ? Math.max(...numericPrices) : null;
-  const hasSingleGlobalPrice = numericPrices.length === familyPrices.length && currentMinPrice === currentMaxPrice;
-  const currentGlobalPrice = hasSingleGlobalPrice ? currentMinPrice : null;
+  const { value: currentGlobalPrice, label: globalPriceLabel } = priceSummary(family.children);
+  const selectedVariant = variantGroups.find((group) => group.key === variantKey);
+  const globalApplying = applying && !selectedVariant;
+  const variantPrice = parseVariantPrice(variantDraft);
+  const variantChanges = selectedVariant && variantPrice !== null
+    ? selectedVariant.publications.filter((child) => (child.standardPrice ?? child.price) !== variantPrice)
+    : [];
 
   function beginGlobalPriceEdit() {
-    if (globalApplying) return;
+    if (applying || selectedVariant) return;
     setGlobalPrice(currentGlobalPrice);
     draftGlobalPriceRef.current = currentGlobalPrice;
     setEditingGlobalPrice(true);
@@ -834,9 +841,14 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
       return;
     }
     setGlobalPrice(nextPrice);
-    setGlobalProgress(null);
-    await applyGlobalPrice(nextPrice);
+    const changes = family.children.filter((child) => (child.standardPrice ?? child.price) !== nextPrice);
+    await applyPrice(changes, nextPrice);
     globalPriceActionRef.current = false;
+  }
+
+  async function saveVariantPrice() {
+    if (!selectedVariant || variantPrice === null || !variantChanges.length || applying) return;
+    await applyPrice(variantChanges, variantPrice);
   }
 
   return (
@@ -866,7 +878,7 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
                 </Space>
               ) : (
                 <Space size={4}>
-                  <Typography.Text>{currentMinPrice === null ? "Sin información" : currentMinPrice === currentMaxPrice ? formatGlobalPrice(currentMinPrice, family.children[0]?.currency) : `${formatGlobalPrice(currentMinPrice, family.children[0]?.currency)} - ${formatGlobalPrice(currentMaxPrice!, family.children[0]?.currency)}`}</Typography.Text>
+                  <Typography.Text>{globalPriceLabel}</Typography.Text>
                   {globalApplying ? <LoadingOutlined aria-label="Guardando precio global" spin /> : <Button aria-label="Editar precio global" disabled={globalApplying} icon={<EditOutlined />} onClick={beginGlobalPriceEdit} size="small" type="text" />}
                 </Space>
               )}
@@ -874,13 +886,63 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
           </div>
         </div>
       </Card>
-      <Modal title="Cambiar precio de toda la familia" open={globalOpen} closable={!globalApplying} maskClosable={!globalApplying} onCancel={() => { if (!globalApplying) setGlobalOpen(false); }} footer={globalProgress?.completed === globalProgress?.total ? <Button onClick={() => setGlobalOpen(false)}>Listo</Button> : <><Button disabled={globalApplying} onClick={() => setGlobalOpen(false)}>Cancelar</Button><Button disabled={globalApplying || globalPrice === null || globalPrice <= 0} type="primary" onClick={() => void saveGlobalPrice()}>Aplicar precio</Button></>}>
-        <Typography.Paragraph>Se actualizarán {family.children.length} publicaciones.</Typography.Paragraph>
-        <Typography.Paragraph strong>Vas a cambiar el precio de {family.children.length} publicaciones a ${globalPrice ?? "—"}.</Typography.Paragraph>
-        <Input type="number" min={0.01} value={globalPrice ?? ""} onChange={(event) => setGlobalPrice(event.target.value ? Number(event.target.value) : null)} placeholder="Nuevo precio" />
-        {globalProgress ? <><Typography.Paragraph>Actualizando precios: {globalProgress.completed} de {globalProgress.total}</Typography.Paragraph><Progress percent={Math.round(globalProgress.completed / globalProgress.total * 100)} /><Typography.Text type="danger">{globalProgress.failures.length ? `MLA con error: ${globalProgress.failures.join(", ")}` : ""}</Typography.Text></> : null}
-      </Modal>
+      {selectedVariant ? (
+        <Modal
+          title={`Precio de la variante · ${selectedVariant.label}`}
+          open
+          closable={!applying}
+          maskClosable={!applying}
+          onCancel={() => { if (!applying) setVariantKey(null); }}
+          cancelButtonProps={{ disabled: applying }}
+          cancelText="Cancelar"
+          okText="Guardar precio"
+          okButtonProps={{ disabled: !variantChanges.length }}
+          confirmLoading={applying}
+          onOk={saveVariantPrice}
+        >
+          <Typography.Paragraph>
+            {selectedVariant.publications.length === 1
+              ? `Solo se modificará la publicación ${selectedVariant.publications[0]?.itemId}.`
+              : `Este precio se aplicará a las ${selectedVariant.publications.length} publicaciones de esta variante. Para cambiar un solo talle, desplegá la variante y editá su precio ML.`}
+          </Typography.Paragraph>
+          <label className={styles.editorField}>
+            <span>Precio base en Mercado Libre</span>
+            <Input
+              aria-label={`Nuevo precio de ${selectedVariant.label}`}
+              autoFocus
+              prefix="$"
+              placeholder="Ej. 32.999,90"
+              inputMode="decimal"
+              disabled={applying}
+              value={variantDraft}
+              status={variantDraft && variantPrice === null ? "error" : undefined}
+              onFocus={(event) => event.target.select()}
+              onChange={(event) => { setProgress(null); setVariantDraft(event.target.value); }}
+              onPressEnter={() => void saveVariantPrice()}
+            />
+            {variantDraft && variantPrice === null ? (
+              <Typography.Text type="danger">Ingresá un precio mayor a cero con hasta dos decimales.</Typography.Text>
+            ) : null}
+            {variantPrice !== null && !progress ? (
+              <Typography.Text type="secondary">
+                {variantChanges.length
+                  ? `Nuevo precio · ${formatGlobalPrice(variantPrice, selectedVariant.publications[0]?.currency)}`
+                  : "Esta variante ya tiene ese precio."}
+              </Typography.Text>
+            ) : null}
+          </label>
+          {progress ? (
+            <div role="status">
+              <Progress percent={Math.round(progress.completed / progress.total * 100)} status={progress.failures.length ? "exception" : undefined} />
+              {progress.failures.length ? (
+                <Typography.Text type="danger">Sin confirmar en Mercado Libre · {progress.failures.join(", ")}</Typography.Text>
+              ) : null}
+            </div>
+          ) : null}
+        </Modal>
+      ) : null}
       {variantGroups.map((group) => {
+        const summary = priceSummary(group.publications);
         const representative = group.publications.find(
           (child) => child.imageUrl || child.thumbnailUrl,
         );
@@ -893,12 +955,27 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
             label={group.label}
             imageUrl={imageUrl}
             count={group.publications.length}
+            priceAction={
+              <Button
+                className={styles.variantPrice}
+                aria-label={`Editar precio de la variante ${group.label}`}
+                disabled={applying || editingGlobalPrice}
+                onClick={() => {
+                  setProgress(null);
+                  setVariantKey(group.key);
+                  setVariantDraft(summary.value?.toLocaleString("es-AR", { useGrouping: false }) ?? "");
+                }}
+              >
+                Precio ML · {summary.label} <EditOutlined />
+              </Button>
+            }
           >
             <div className={styles.familyChildren}>
               {group.publications.map((child) => (
                 <PublicationWorkspaceEditor
                   key={child.itemId}
                   publication={child}
+                  priceDisabled={applying}
                   onChanged={onChanged}
                   onSave={onSave}
                   onStatusChange={onStatusChange}
@@ -913,34 +990,57 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
     </section>
   );
 
-  async function applyGlobalPrice(nextPrice: number) {
-    if (globalApplying) return;
-    const total = family.children.length;
-    setGlobalApplying(true); setGlobalProgress({ completed: 0, total, failures: [] });
+  async function applyPrice(publications: readonly PublicationWorkspaceItem[], nextPrice: number) {
+    if (applying || !publications.length) return;
+    const total = publications.length;
+    setApplying(true);
+    setProgress({ completed: 0, total, failures: [] });
     const failures: string[] = [];
-    for (const [index, child] of family.children.entries()) {
+    for (const [index, child] of publications.entries()) {
       try {
-        const result = await onSave({ publicationId: child.itemId, target: { type: "family", familyId: family.familyId, itemId: child.itemId }, current: { sku: child.sku, stock: child.stock, price: child.standardPrice ?? child.price }, draft: { sku: child.sku, stock: child.stock, price: nextPrice } });
+        const current = { sku: child.sku, stock: child.stock, price: child.standardPrice ?? child.price };
+        const result = await onSave({
+          publicationId: child.itemId,
+          target: { type: "family", familyId: family.familyId, itemId: child.itemId },
+          current,
+          draft: { ...current, price: nextPrice },
+        });
         if (!result.ok || result.confirmed.price !== nextPrice) failures.push(child.itemId);
       } catch { failures.push(child.itemId); }
-      setGlobalProgress({ completed: index + 1, total, failures: [...failures] });
+      setProgress({ completed: index + 1, total, failures: [...failures] });
     }
     await onChanged();
-    setGlobalApplying(false);
+    setApplying(false);
     if (failures.length) {
-      setGlobalPrice(currentGlobalPrice);
-      draftGlobalPriceRef.current = currentGlobalPrice;
-      messageApi.error(`${total - failures.length} actualizadas, ${failures.length} con error`);
+      if (!selectedVariant) {
+        setGlobalPrice(currentGlobalPrice);
+        draftGlobalPriceRef.current = currentGlobalPrice;
+      }
+      messageApi.error(`${total - failures.length} de ${total} precios confirmados.`);
       return;
     }
+    setVariantKey(null);
     setEditingGlobalPrice(false);
-    messageApi.success(`${total} publicaciones actualizadas correctamente.`);
+    messageApi.success(total === 1 ? "Precio actualizado." : `${total} precios actualizados.`);
   }
+}
+
+function priceSummary(publications: readonly PublicationWorkspaceItem[]) {
+  const prices = publications.map((item) => item.standardPrice ?? item.price);
+  const amounts = prices.filter((price): price is number => price !== null && Number.isFinite(price));
+  if (!amounts.length) return { value: null, label: "Sin información" };
+  const min = Math.min(...amounts);
+  const max = Math.max(...amounts);
+  const currency = publications[0]?.currency;
+  return {
+    value: amounts.length === prices.length && min === max ? min : null,
+    label: min === max ? formatGlobalPrice(min, currency) : `${formatGlobalPrice(min, currency)} – ${formatGlobalPrice(max, currency)}`,
+  };
 }
 
 function formatGlobalPrice(value: number, currency: string | null | undefined): string {
   try {
-    return new Intl.NumberFormat("es-AR", { style: "currency", currency: currency ?? "ARS", maximumFractionDigits: 0 }).format(value);
+    return new Intl.NumberFormat("es-AR", { style: "currency", currency: currency ?? "ARS", minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(value);
   } catch {
     return `$ ${value.toLocaleString("es-AR")}`;
   }
