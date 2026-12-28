@@ -44,6 +44,7 @@ import {
   type WorkspaceTitleAction,
 } from "./publication-workspace-editor.client";
 import { PublicationWorkspacePromotions, withAccurateWorkspaceColor } from "./publication-workspace-promotions.client";
+import { SkuLink } from "./sku-link.client";
 import { VariantTable } from "./variant-table.client";
 import { PublicationWorkspaceVariantGroup } from "./publication-workspace-variant-group.client";
 import styles from "./publication-promotion-workspace.module.css";
@@ -81,6 +82,7 @@ export function PublicationPromotionWorkspace({
   const lookupActive = useRef(false);
   const selectionRequestRef = useRef<PublicationWorkspaceSelectionRequest | null>(null);
   const searchInputRef = useRef<InputRef>(null);
+  const [skuOpen, setSkuOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<PublicationWorkspaceSelection | null>(null);
   const [visualOrder, setVisualOrder] = useState<PublicationVisualOrder>({});
@@ -327,11 +329,15 @@ export function PublicationPromotionWorkspace({
             <Typography.Text className={styles.searchType}>
               {criteria ? searchTypeLabel(criteria.type) : "Ingresá un código o el nombre del producto"}
             </Typography.Text>
+            <Button type="link" onClick={() => setSkuOpen(true)}>Vinculación SKU</Button>
             <span className={styles.keyboardShortcut}>Ctrl / ⌘ K</span>
           </div>
         </div>
         ) : null}
       </section>
+      <Modal open={skuOpen} title="Vinculación SKU" footer={null} width="92%" onCancel={() => setSkuOpen(false)}>
+        <SkuLink initialId={query} onSave={onSave} onChanged={refreshCurrentSelection} />
+      </Modal>
       {viewState === "selected" && selection && (
         <WorkspaceTabs
           selection={selection}
@@ -516,6 +522,17 @@ function WorkspaceTabs({
                 </section>
               )
             : null,
+        },
+        {
+          key: "sku",
+          label: "Vinculación SKU",
+          children: (
+            <SkuLink
+              initialId={selection.type === "family" ? selection.familyId : selection.publication.itemId}
+              onSave={onSave}
+              onChanged={onChanged}
+            />
+          ),
         },
       ]}
     />
