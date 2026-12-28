@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useRef, useState, type ReactNode } from "react";
 import { allUnitsPrepared, preparedUnits, togglePreparedUnit, type PreparationOrder, type PreparationOverride } from "./shipment-preparation.model";
+import styles from "../operations/sales-operations.module.css";
 import local from "./shipments-daily.module.css";
 
 type ContextValue = {
@@ -67,13 +68,46 @@ function usePreparation() {
   return context;
 }
 
+function isPrepared(orders: PreparationOrder[], checked: ContextValue["checked"]) {
+  return orders.length > 0 && orders.every(order => allUnitsPrepared(order, checked(order)));
+}
+
+type TodayEntry = { key: string; orders: PreparationOrder[]; closed: boolean; card: ReactNode };
+
+export function TodayPreparationTabs({ entries }: { entries: TodayEntry[] }) {
+  const { checked } = usePreparation();
+  const [showFinished, setShowFinished] = useState(false);
+  const preparing: ReactNode[] = [];
+  const finished: ReactNode[] = [];
+  for (const entry of entries) {
+    const complete = entry.closed || isPrepared(entry.orders, checked);
+    const group = complete ? finished : preparing;
+    group.push(<Fragment key={entry.key}>{entry.card}</Fragment>);
+  }
+  const visible = showFinished ? finished : preparing;
+  return <div className={local.content}>
+    <div className={local.tabs} role="group" aria-label="Preparación de envíos de hoy">
+      <button type="button" aria-pressed={!showFinished} onClick={() => setShowFinished(false)}>
+        En preparación <b>{preparing.length}</b>
+      </button>
+      <button type="button" aria-pressed={showFinished} onClick={() => setShowFinished(true)}>
+        Finalizados <b>{finished.length}</b>
+      </button>
+    </div>
+    {visible.length ? <div className={styles.orderList}>{visible}</div> :
+      <div className={local.empty} role="status">
+        <strong>{showFinished ? "No hay envíos finalizados" : "No hay envíos en preparación"}</strong>
+      </div>}
+  </div>;
+}
+
 /** El envío solo se finaliza al completar todas las prendas de todos sus pedidos. */
 export function ShipmentPreparationStatus({ orders }: { orders: PreparationOrder[] }) {
   const { checked } = usePreparation();
   const total = orders.reduce((sum, order) => sum + order.unitKeys.length, 0);
   if (!total) return null;
   const count = orders.reduce((sum, order) => sum + checked(order).length, 0);
-  const finished = orders.every(order => allUnitsPrepared(order, checked(order)));
+  const finished = isPrepared(orders, checked);
   return <div className={local.preparationSummary}>
     <span className={local.preparationState} data-state={finished ? "finished" : "preparing"}>
       <span aria-hidden="true" />

@@ -5,7 +5,7 @@ import { countFlexToDispatch, groupDispatchDays, groupUpcomingShipments, isLateS
 import { isShipmentInTransit, logisticsLabel, preparationStatus, shippingStatus, type Shipment, type ShipmentsData } from "./shipments.model";
 import { ShipmentTabs } from "./shipments-tabs.client";
 import { ShipmentsSkeleton } from "./shipments-skeleton";
-import { ShipmentPreparationProvider, ShipmentPreparationStatus, ShipmentPreparationCheck } from "./shipment-preparation.client";
+import { TodayPreparationTabs, ShipmentPreparationProvider, ShipmentPreparationStatus, ShipmentPreparationCheck } from "./shipment-preparation.client";
 import local from "./shipments-daily.module.css";
 import { preparationUnitKeys } from "./shipment-preparation.model";
 
@@ -34,6 +34,10 @@ function formatDeadline(value: string | null) {
   return formatDate(value) + " hs";
 }
 
+function preparationOrders(shipment: Shipment) {
+  return shipment.orders.filter(order => !order.cancelled).map(order => ({ orderId: order.orderId, completedAt: order.completedAt, unitKeys: order.lines.flatMap(preparationUnitKeys) }));
+}
+
 /** Muestra el envío y los controles internos de preparación de pedidos activos. */
 function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation = false }: { shipment: Shipment; now: string; preparationUnavailable: boolean; allowPreparation?: boolean }) {
   const late = isLateShipment(shipment, now);
@@ -48,7 +52,7 @@ function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation 
   const buyerNicknames = [...new Set(shipment.orders.map(order => order.buyerNickname?.trim()).filter(Boolean))].join(" / ");
   const canPrepare = allowPreparation && !transit && !cancelled && !["FINISHED", "MANAGED"].includes(shipment.stage) &&
     ["pending", "handling", "ready_to_ship"].includes(shipment.status ?? "") && shipment.logistic !== "fulfillment";
-  const activeOrders = shipment.orders.filter(order => !order.cancelled).map(order => ({ orderId: order.orderId, completedAt: order.completedAt, unitKeys: order.lines.flatMap(preparationUnitKeys) }));
+  const activeOrders = preparationOrders(shipment);
   const productCount = shipment.orders.reduce((sum, order) => sum + order.lines.length, 0);
   const products = shipment.orders.map(order => (
         <section key={order.orderId} className={local.order}>
@@ -94,6 +98,15 @@ function ShipmentCard({ shipment, now, preparationUnavailable, allowPreparation 
 
 /** Renderiza el estado vacío o las tarjetas del día seleccionado. */
 function ShipmentList({ shipments, now, preparationUnavailable, allowPreparation = false }: { shipments: readonly Shipment[]; now: string; preparationUnavailable: boolean; allowPreparation?: boolean }) {
+  if (allowPreparation) {
+    return <TodayPreparationTabs entries={shipments.map(shipment => ({
+      key: shipment.key,
+      orders: preparationOrders(shipment),
+      closed: isShipmentInTransit(shipment) || shipment.stage === "FINISHED" ||
+        preparationStatus(shipment) === "CANCELLED" || shipment.status === "delivered",
+      card: <ShipmentCard shipment={shipment} now={now} preparationUnavailable={preparationUnavailable} allowPreparation />,
+    }))} />;
+  }
   if (!shipments.length) return (
     <div className={local.empty}>
       <span className={local.emptyIcon}><ShipmentIcon name="package" /></span>
@@ -101,7 +114,7 @@ function ShipmentList({ shipments, now, preparationUnavailable, allowPreparation
       <span>No se informaron despachos para este día.</span>
     </div>
   );
-  return <div className={styles.orderList}>{shipments.map(shipment => <ShipmentCard key={shipment.key} shipment={shipment} now={now} preparationUnavailable={preparationUnavailable} allowPreparation={allowPreparation} />)}</div>;
+  return <div className={styles.orderList}>{shipments.map(shipment => <ShipmentCard key={shipment.key} shipment={shipment} now={now} preparationUnavailable={preparationUnavailable} />)}</div>;
 }
 
 /** Presenta los próximos envíos con un divisor por día, sin duplicar mañana. */
