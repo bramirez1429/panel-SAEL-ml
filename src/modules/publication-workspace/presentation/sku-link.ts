@@ -2,7 +2,6 @@ import type { PublicationEditTarget } from "@/modules/publications/domain/public
 import type { TiendanubeProductVariant } from "@/modules/tiendanube/domain/tiendanube-products.model";
 import type { PublicationWorkspaceSelection } from "../domain/publication-workspace.model";
 import { resolvePublicationSize } from "@/shared/lib/publication-size";
-import { generatePublicationSku } from "@/shared/lib/publication-sku";
 
 type Attributes = { color: string | null; size: string | null };
 type Source = Attributes & {
@@ -17,8 +16,6 @@ export type SkuRow = {
   ml?: Source;
   tn?: TiendanubeProductVariant;
   ambiguous: boolean;
-  color?: string;
-  size?: string;
 };
 
 const normalize = (value: string | null) => (value ?? "").normalize("NFD")
@@ -68,33 +65,12 @@ export function matchVariants(selection: PublicationWorkspaceSelection, variants
   return rows;
 }
 
-export function pairVariant(rows: SkuRow[], key: string, variantId: string): SkuRow[] {
-  const source = rows.find(row => row.key === key);
-  const candidate = rows.find(row => !row.ml && row.tn?.id === variantId);
-  if (!source?.ml || (variantId && !candidate?.tn)) return rows;
-  const tn = candidate?.tn;
-  if (tn && !matchesAttributes(source, tn)) return rows;
-  const result = rows.filter(row => row !== candidate).map(row => {
-    if (row !== source) return row;
-    return { ...row, tn, ambiguous: false };
-  });
-  if (source.tn) result.push({ key: "tn-" + source.tn.id, tn: source.tn, ambiguous: false });
-  return result;
-}
-
-export function matchesAttributes(row: SkuRow, tn: TiendanubeProductVariant) {
-  if (!row.ml) return false;
-  const key = pairKey({ color: row.color ?? row.ml.color, size: row.size ?? row.ml.size });
-  return !!key && key === pairKey(tn);
-}
-
-export function suggestPair(rows: SkuRow[], row: SkuRow) {
-  if (!row.ml || row.tn) return rows;
-  const key = pairKey({ color: row.color ?? row.ml.color, size: row.size ?? row.ml.size });
-  const choices = rows.filter(v => !v.ml && v.tn && key && pairKey(v.tn) === key);
-  const id = choices[0]?.tn?.id;
-  if (choices.length !== 1 || !id) return rows;
-  return pairVariant(rows.map(entry => entry.key === row.key ? row : entry), row.key, id);
+export function mlVariantId(row: SkuRow) {
+  const target = row.ml?.target;
+  if (!target) return null;
+  return target.type === "legacy" && target.variationId != null
+    ? String(target.variationId)
+    : target.itemId;
 }
 
 export function sameCatalog(rows: SkuRow[], fresh: SkuRow[]) {
@@ -107,13 +83,6 @@ export function sameCatalog(rows: SkuRow[], fresh: SkuRow[]) {
   return JSON.stringify(snapshot(rows)) === JSON.stringify(snapshot(fresh));
 }
 
-export function generateSku(row: SkuRow) {
-  const source = row.ml;
-  if (!source) return null;
-  return generatePublicationSku({ title: source.title, size: row.size ?? source.size,
-    attributes: [{ id: "COLOR", name: "Color", value: row.color ?? source.color }] });
-}
-
 export function isDuplicate(row: SkuRow, rows: SkuRow[], value = row.ml?.sku) {
   const sku = normalize(value ?? null);
   return !!sku && rows.some(other => other.key !== row.key &&
@@ -122,5 +91,5 @@ export function isDuplicate(row: SkuRow, rows: SkuRow[], value = row.ml?.sku) {
 
 export function needsUpdate(row: SkuRow) {
   const sku = row.ml?.sku?.trim();
-  return !!(sku && row.tn && matchesAttributes(row, row.tn) && sku !== row.tn.sku);
+  return !!(sku && row.ml && row.tn && !row.ambiguous && pairKey(row.ml) && pairKey(row.ml) === pairKey(row.tn) && sku !== row.tn.sku);
 }
