@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicationWorkspaceItem } from "../domain/publication-workspace.model";
-import { matchVariants, needsUpdate, isDuplicate } from "./sku-link";
+import { pairVariant, sameCatalog, suggestPair, matchVariants, needsUpdate, isDuplicate } from "./sku-link";
 
 const item: PublicationWorkspaceItem = {
   itemId: "MLA123", familyId: "999", title: "Remera mujer", imageUrl: null, thumbnailUrl: null,
@@ -31,5 +31,23 @@ describe("Vinculación SKU", () => {
   });
   it("no reescribe códigos iguales", () => {
     expect(matchVariants(selection, [{ ...variant, sku: item.sku }]).some(needsUpdate)).toBe(false);
+  });
+
+  it("permite corregir el talle para vincular sin alterar los atributos originales", () => {
+    const rows = matchVariants(selection, [{ ...variant, size: "M" }]);
+    const first = rows[0]!;
+    const paired = suggestPair(rows, { ...first, size: "M" });
+    expect(paired).toHaveLength(1);
+    expect(paired[0]).toMatchObject({ ml: { size: "S" }, tn: { size: "M" } });
+    expect(sameCatalog(paired, rows)).toBe(true);
+    expect(sameCatalog(paired, matchVariants(selection, [{ ...variant, size: "M", sku: "NUEVO" }]))).toBe(false);
+    expect(pairVariant(paired, first.key, "")).toHaveLength(2);
+  });
+
+  it("no asigna una variante ya usada a otra fila", () => {
+    const rows = matchVariants({ type: "family", familyId: "999", familyName: null, imageUrl: null,
+      children: [item, { ...item, itemId: "MLA555" }] }, [variant]);
+    const linked = pairVariant(rows, "MLA123", variant.id);
+    expect(pairVariant(linked, "MLA555", variant.id)).toBe(linked);
   });
 });

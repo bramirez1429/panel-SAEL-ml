@@ -18,6 +18,10 @@ export type SkuRow = {
   tn?: TiendanubeProductVariant;
   value: string;
   ambiguous: boolean;
+  manual?: boolean;
+  edited?: boolean;
+  color?: string;
+  size?: string;
 };
 
 const normalize = (value: string | null) => (value ?? "").normalize("NFD")
@@ -64,14 +68,56 @@ export function matchVariants(selection: PublicationWorkspaceSelection, variants
   for (const tn of variants) {
     if (!used.has(tn.id)) rows.push({ key: "tn-" + tn.id, tn, value: "", ambiguous: false });
   }
-  return rows;
+  // Una vinculación manual confirmada se reconoce por su SKU único al volver a buscar.
+  return rows.reduce((result, row) => {
+    const sku = row.ml?.sku;
+    if (!sku?.trim() || row.tn || items.filter(item => item.sku === sku).length !== 1) return result;
+    const matches = variants.filter(v => v.sku === sku);
+    const variant = matches[0];
+    return matches.length === 1 && variant && !used.has(variant.id)
+      ? pairVariant(result, row.key, variant.id) : result;
+  }, rows);
+}
+
+export function pairVariant(rows: SkuRow[], key: string, variantId: string): SkuRow[] {
+  const source = rows.find(row => row.key === key);
+  const candidate = rows.find(row => !row.ml && row.tn?.id === variantId);
+  if (!source?.ml || (variantId && !candidate?.tn)) return rows;
+  const tn = candidate?.tn;
+  const result = rows.filter(row => row !== candidate).map(row => {
+    if (row !== source) return row;
+    return {
+      ...row, tn, manual: true, ambiguous: false,
+      value: row.edited ? row.value : row.ml?.sku?.trim() || tn?.sku?.trim() || "",
+    };
+  });
+  if (source.tn) result.push({ key: "tn-" + source.tn.id, tn: source.tn, ambiguous: false, value: "" });
+  return result;
+}
+
+export function suggestPair(rows: SkuRow[], row: SkuRow) {
+  if (!row.ml || row.tn) return rows;
+  const key = pairKey({ color: row.color ?? row.ml.color, size: row.size ?? row.ml.size });
+  const choices = rows.filter(v => !v.ml && v.tn && key && pairKey(v.tn) === key);
+  const id = choices[0]?.tn?.id;
+  return choices.length === 1 && id ? pairVariant(rows, row.key, id) : rows;
+}
+
+export function sameCatalog(rows: SkuRow[], fresh: SkuRow[]) {
+  const snapshot = (list: SkuRow[]) => list.flatMap(row => {
+    const values: string[] = [];
+    if (row.ml) values.push(JSON.stringify(["ML", row.ml.target, row.ml.sku, row.ml.color, row.ml.size]));
+    if (row.tn) values.push(JSON.stringify(["TN", row.tn.id, row.tn.sku, row.tn.color, row.tn.size]));
+    return values;
+  }).sort();
+  return JSON.stringify(snapshot(rows)) === JSON.stringify(snapshot(fresh));
 }
 
 export function generateSku(row: SkuRow) {
   const source = row.ml;
   if (!source) return null;
-  return generatePublicationSku({ title: source.title, size: source.size,
-    attributes: [{ id: "COLOR", name: "Color", value: source.color }] });
+  return generatePublicationSku({ title: source.title, size: row.size ?? source.size,
+    attributes: [{ id: "COLOR", name: "Color", value: row.color ?? source.color }] });
 }
 
 export function isDuplicate(row: SkuRow, rows: SkuRow[]) {
