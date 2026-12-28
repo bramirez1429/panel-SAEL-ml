@@ -3,7 +3,6 @@ import Link from "next/link";
 import { createGetBackendStatusQuery } from "@/modules/backend-status/backend-status.composition.server";
 import type { BackendStatus } from "@/modules/backend-status/domain/backend-status.model";
 import { BackendStatusView } from "@/modules/backend-status/presentation/backend-status-view";
-import { DollarOutlined, VideoCameraOutlined } from "@ant-design/icons";
 import { PendingTaskCount } from "@/modules/dashboard-tasks/presentation/dashboard-tasks.client";
 import { AppError } from "@/shared/errors/app-error";
 import styles from "./dashboard.module.css";
@@ -29,7 +28,7 @@ export default async function DashboardPage() {
       <TodaySalesSummary />
       <div className={styles.lowerGrid}>
         <Link href="/tiktok-live" className={styles.calculatorCard}>
-          <span className={styles.calculatorIcon} aria-hidden="true"><VideoCameraOutlined /></span>
+          <span className={styles.calculatorIcon} aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3" /><path d="m16 10 6-4v12l-6-4" /></svg></span>
           <span className={styles.calculatorText}>
             <strong>TikTok Live – Ventas directas</strong>
             <span>Registrá pedidos de WhatsApp, calculá envíos y descargá etiquetas térmicas.</span>
@@ -38,7 +37,7 @@ export default async function DashboardPage() {
         </Link>
 
         <Link href="/precio-de-envios" className={styles.calculatorCard}>
-          <span className={styles.calculatorIcon} aria-hidden="true"><DollarOutlined /></span>
+          <span className={styles.calculatorIcon} aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M15 8h-4a2 2 0 0 0 0 4h2a2 2 0 0 1 0 4H9m3-10v2m0 8v2" /></svg></span>
           <span className={styles.calculatorText}>
             <strong>Precio de envíos</strong>
             <span>Tarifario de envíos Flex por cordón y localidad.</span>

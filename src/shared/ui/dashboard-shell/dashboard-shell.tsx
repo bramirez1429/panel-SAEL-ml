@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { CheckSquareOutlined } from "@ant-design/icons";
 
 import { PageContainer } from "@/shared/ui/page-container/page-container";
 
@@ -84,7 +83,7 @@ export function DashboardShell({ children, logoutAction, currentUser }: Dashboar
               <ShippingTruckIcon />
             </Link>
             <Link href="/tareas" className={styles.shippingShortcut} aria-label="Ir a Tareas" title="Tareas">
-              <CheckSquareOutlined style={{ fontSize: 21 }} />
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="3" /><rect x="9" y="2" width="6" height="4" rx="1" fill="white" /><path d="m8 13 3 3 5-6" /></svg>
             </Link>
             <TodaySalesNotifications />
             <span className={styles.currentUserAvatar} aria-hidden="true">{getCurrentUserInitial(currentUser)}</span>
