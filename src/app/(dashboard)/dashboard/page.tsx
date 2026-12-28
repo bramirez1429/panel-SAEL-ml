@@ -5,6 +5,7 @@ import type { BackendStatus } from "@/modules/backend-status/domain/backend-stat
 import { BackendStatusView } from "@/modules/backend-status/presentation/backend-status-view";
 import { PendingTaskCount } from "@/modules/dashboard-tasks/presentation/dashboard-tasks.client";
 import { AppError } from "@/shared/errors/app-error";
+import { MotivationCarousel } from "./motivation-carousel.client";
 import styles from "./dashboard.module.css";
 import { TodaySalesSummary } from "@/modules/sales/operations/today-sales-view.client";
 import { ShippingTruckIcon } from "@/shared/ui/dashboard-shell/shipping-truck-icon";
@@ -25,7 +26,10 @@ export default async function DashboardPage() {
 
   return (
     <div className={styles.page} data-dashboard-full-width="true" data-dashboard-overview="true">
-      <TodaySalesSummary />
+      <div className={styles.overview}>
+        <TodaySalesSummary />
+        <MotivationCarousel />
+      </div>
       <div className={styles.lowerGrid}>
         <Link href="/tiktok-live" className={styles.calculatorCard}>
           <span className={styles.calculatorIcon} aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="3" /><path d="m16 10 6-4v12l-6-4" /></svg></span>

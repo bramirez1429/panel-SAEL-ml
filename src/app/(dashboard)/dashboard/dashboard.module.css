@@ -133,3 +133,97 @@
   .calculatorCard { gap: 12px; min-height: 88px; padding: 14px 12px; }
   .calculatorText strong { overflow-wrap: anywhere; }
 }
+
+.overview {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@container (max-width: 860px) {
+  .overview { grid-template-columns: minmax(0, 1fr); }
+}
+
+.motivation {
+  position: relative;
+  isolation: isolate;
+  container-type: inline-size;
+  display: grid;
+  min-width: 0;
+  min-height: 240px;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #13253d;
+  box-shadow: 0 9px 28px rgb(23 45 74 / 12%);
+  color: white;
+}
+
+.scene {
+  display: grid;
+  align-items: center;
+  background-size: cover;
+  background-position: right center;
+  padding: 32px 6.5% 64px;
+  position: relative;
+  isolation: isolate;
+  animation: reveal 600ms ease-out;
+}
+
+.scene::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, #071627bf, #09162b69 55%, transparent 95%),
+    linear-gradient(0deg, #07132394, transparent 42%);
+}
+
+.quote {
+  margin: 0;
+  color: white;
+  font: 750 clamp(28px, 8.1cqw, 64px)/1.06 system-ui, sans-serif;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+  text-shadow: 0 2px 14px #0006;
+}
+
+.quote em {
+  display: block;
+  color: #ffebc7;
+  font: italic bold 1.21em/1.04 Georgia, "Times New Roman", serif;
+  letter-spacing: -.035em;
+}
+
+.controls {
+  position: absolute;
+  inset: auto 5% 14px 6.5%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.controls span {
+  margin-right: auto;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .12em;
+}
+
+.controls button {
+  display: grid;
+  place-items: center;
+  color: white;
+  background: rgb(12 24 43 / 36%);
+  border: 1px solid #ffffff66;
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.controls button:hover { background: #142949cc; }
+.controls button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.controls svg { width: 17px; height: 17px; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; fill: none; }
+@keyframes reveal { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .scene { animation: none; } }
