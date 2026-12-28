@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DashboardTasks } from "./dashboard-tasks.client";
+import { DashboardTasks, PendingTaskCount } from "./dashboard-tasks.client";
 
 const STORAGE_KEY = "sael:dashboard:tasks:v1";
 
@@ -43,6 +43,10 @@ describe("Agenda de tareas SAEL", () => {
     });
 
     unmount();
+    const summary = render(<PendingTaskCount />);
+    expect(await screen.findByText("1")).toBeInTheDocument();
+    expect(screen.queryByText("Agregar remera color chocolate")).not.toBeInTheDocument();
+    summary.unmount();
     render(<DashboardTasks />);
     expect(await screen.findByText("Agregar remera color chocolate")).toBeInTheDocument();
     expect(screen.getByText("MLA12345678")).toBeInTheDocument();

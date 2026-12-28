@@ -390,3 +390,8 @@
   .mobileNavigation :global(.ant-btn) { padding-inline: 7px; }
   .main { padding: 16px 12px 32px; }
 }
+
+.main:has([data-dashboard-overview="true"]) {
+  box-sizing: border-box;
+  padding-inline: 2.5%;
+}

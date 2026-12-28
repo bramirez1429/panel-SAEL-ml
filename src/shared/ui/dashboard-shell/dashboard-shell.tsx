@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { CheckSquareOutlined } from "@ant-design/icons";
 
 import { PageContainer } from "@/shared/ui/page-container/page-container";
 
@@ -81,6 +82,9 @@ export function DashboardShell({ children, logoutAction, currentUser }: Dashboar
           <div className={styles.currentUser} aria-label={`Usuario autenticado: ${getCurrentUserLabel(currentUser)}`}>
             <Link href="/envios" className={styles.shippingShortcut} aria-label="Ir a Envíos" title="Envíos">
               <ShippingTruckIcon />
+            </Link>
+            <Link href="/tareas" className={styles.shippingShortcut} aria-label="Ir a Tareas" title="Tareas">
+              <CheckSquareOutlined style={{ fontSize: 21 }} />
             </Link>
             <TodaySalesNotifications />
             <span className={styles.currentUserAvatar} aria-hidden="true">{getCurrentUserInitial(currentUser)}</span>

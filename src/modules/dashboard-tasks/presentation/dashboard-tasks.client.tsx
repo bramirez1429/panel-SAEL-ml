@@ -22,10 +22,39 @@ import styles from "./dashboard-tasks.module.css";
 const TASKS_STORAGE_KEY = "sael:dashboard:tasks:v1";
 const MAX_TASKS = 250;
 
-export function DashboardTasks() {
+function useLocalTasks() {
   const [tasks, setTasks] = useState<DashboardTask[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [storageError, setStorageError] = useState(false);
+
+  useEffect(() => {
+    try {
+      setTasks(parseDashboardTasks(window.localStorage.getItem(TASKS_STORAGE_KEY)));
+    } catch {
+      setStorageError(true);
+    }
+    setLoaded(true);
+
+    function onStorage(event: StorageEvent) {
+      if (event.key === TASKS_STORAGE_KEY || event.key === null) {
+        setTasks(parseDashboardTasks(event.newValue));
+      }
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
+  const pendingCount = tasks.filter((task) => !task.done).length;
+  return { tasks, setTasks, loaded, storageError, setStorageError, pendingCount };
+}
+
+export function PendingTaskCount() {
+  const { loaded, storageError, pendingCount } = useLocalTasks();
+  return <span aria-live="polite">{loaded && !storageError ? pendingCount : "—"}</span>;
+}
+
+export function DashboardTasks() {
+  const { tasks, setTasks, loaded, storageError, setStorageError, pendingCount } = useLocalTasks();
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -37,23 +66,6 @@ export function DashboardTasks() {
   const titleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    try {
-      setTasks(parseDashboardTasks(window.localStorage.getItem(TASKS_STORAGE_KEY)));
-    } catch {
-      setStorageError(true);
-    }
-    setLoaded(true);
-
-    function onStorage(event: StorageEvent) {
-      if (event.key === TASKS_STORAGE_KEY) {
-        setTasks(parseDashboardTasks(event.newValue));
-      }
-    }
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
-
-  useEffect(() => {
     if (!loaded || storageError) return;
     try {
       window.localStorage.setItem(TASKS_STORAGE_KEY, JSON.stringify(tasks));
@@ -62,7 +74,6 @@ export function DashboardTasks() {
     }
   }, [tasks, loaded, storageError]);
 
-  const pendingCount = tasks.filter((task) => !task.done).length;
   const completedCount = tasks.length - pendingCount;
   const visibleTasks = sortDashboardTasks(
     view === "pending" ? tasks.filter((task) => !task.done) : tasks,
