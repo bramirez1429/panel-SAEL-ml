@@ -1,9 +1,9 @@
 "use client";
 
 import { Button, Input, Modal, Select, Tag, Typography, message } from "antd";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { findSkuVariantsAction, saveTnSkuAction } from "./sku-link.actions";
-import { generateSku, pairVariant, suggestPair, sameCatalog, isDuplicate, matchVariants, needsUpdate, type SkuRow } from "./sku-link";
+import { matchesAttributes, generateSku, pairVariant, suggestPair, sameCatalog, isDuplicate, matchVariants, needsUpdate, type SkuRow } from "./sku-link";
 import type { WorkspaceSaveAction } from "./publication-workspace-editor.client";
 import styles from "./sku-link.module.css";
 
@@ -12,22 +12,30 @@ type Props = { initialId: string; onSave: WorkspaceSaveAction; onChanged: () => 
 export function SkuLink({ initialId, onSave, onChanged }: Props) {
   const [ml, setMl] = useState(initialId);
   const [tn, setTn] = useState("");
-  const [rows, setRows] = useState<SkuRow[]>([]);
+  const [rows, renderRows] = useState<SkuRow[]>([]);
+  const latest = useRef<SkuRow[]>([]);
+  const queue = useRef(Promise.resolve());
+  const [saving, setSaving] = useState<string[]>([]);
+  const failed = useRef(new Set<string>());
+  function setRows(next: SkuRow[] | ((prev: SkuRow[]) => SkuRow[])) {
+    latest.current = typeof next === "function" ? next(latest.current) : next;
+    renderRows(latest.current);
+  }
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState<"saving" | "loading" | null>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const busy = loading || saving.length > 0;
+  const [confirm, setConfirm] = useState(false);
   const [picker, setPicker] = useState("");
   const [missing, setMissing] = useState("");
   const [api, context] = message.useMessage();
   const changes = rows.filter(needsUpdate);
-  const pending = confirm === null ? changes : changes.filter(row => confirm === "*" || row.key === confirm);
-  const duplicates = new Set(rows.filter(row => isDuplicate(row, rows)).map(row => row.key));
   const pairs = rows.filter(row => row.ml && row.tn);
 
   function clear() {
     setMissing("");
     setPicker("");
+    failed.current.clear();
     setRows([]);
     setError("");
     setTitle("");
@@ -36,23 +44,19 @@ export function SkuLink({ initialId, onSave, onChanged }: Props) {
   async function search() {
     if (busy) return;
     clear();
-    setBusy("loading");
+    setLoading(true);
     try {
       const result = await findSkuVariantsAction(ml.trim().toUpperCase(), tn.trim());
       if (!result.selection || !result.product) return setError(result.error ?? "No se encontraron datos.");
       const { selection, product } = result;
       const label = selection.type === "family" ? selection.familyName ?? selection.familyId : selection.publication.title;
-      setTitle("ML · " + label + "   /   TN · " + product.name + " (#" + product.id + ")");
+      setTitle("ML · " + label + "   /   TN · " + product.name + " (" + product.id + ")");
       setRows(matchVariants(selection, product.variants));
     } catch {
       setError("No se pudieron cargar las variantes.");
     } finally {
-      setBusy(null);
+      setLoading(false);
     }
-  }
-
-  function edit(row: SkuRow, value: string) {
-    setRows(prev => prev.map(entry => entry.key === row.key ? { ...entry, value, edited: true } : entry));
   }
 
   function correct(row: SkuRow, field: "color" | "size", text: string) {
@@ -68,68 +72,94 @@ export function SkuLink({ initialId, onSave, onChanged }: Props) {
     }
     setMissing("");
     setRows(next);
-    api.success("Par encontrado. Revisá el SKU y pulsá Unificar.");
+    api.success("Par encontrado. Revisá los SKU.");
   }
 
-  function requestSave(row: SkuRow) {
-    if (busy) return;
-    if (!row.tn) return match(row);
-    if (duplicates.has(row.key)) return api.warning("Ese SKU ya está asignado a otra variante.");
-    if (!row.value.trim()) return api.warning("Ingresá un SKU.");
-    if (needsUpdate(row)) setConfirm(row.key);
+  function run(id: string, task: () => Promise<void>) {
+    setSaving(prev => [...prev, id]);
+    queue.current = queue.current.then(async () => {
+      setError("");
+      try {
+        await task();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Guardado sin confirmar. Volvé a consultar.");
+      } finally {
+        setSaving(prev => prev.filter(key => key !== id));
+      }
+    });
   }
 
-  async function save() {
-    if (confirm === null || busy || !pending.length || pending.some(row => duplicates.has(row.key))) return;
-    setBusy("saving");
-    setError("");
-    let saved = 0;
-    try {
-      const latest = await findSkuVariantsAction(ml.trim().toUpperCase(), tn.trim());
-      if (!latest.selection || !latest.product) throw new Error("No se pudieron verificar las variantes.");
-      const fresh = matchVariants(latest.selection, latest.product.variants);
-      if (!sameCatalog(rows, fresh)) {
-        throw new Error("El catálogo cambió. Volvé a buscar antes de guardar.");
+  async function write(row: SkuRow, channel: "ml" | "tn", sku: string) {
+    if (!sku) throw new Error("El SKU no puede quedar vacío.");
+    if (isDuplicate(row, latest.current, sku)) throw new Error("Ese SKU ya está en otra variante.");
+    if (channel === "ml" && row.ml) {
+      const { target, stock, price, sku: old } = row.ml;
+      const current = { sku: old, stock, price };
+      const result = await onSave({ publicationId: target.itemId, target, current, draft: { ...current, sku } });
+      if (!result.ok) throw new Error(result.message);
+      if (result.confirmed.sku !== sku) throw new Error("ML no confirmó el SKU.");
+    } else if (channel === "tn" && row.tn) {
+      const result = await saveTnSkuAction(tn.trim(), row.tn.id, row.tn.sku, sku);
+      if (!result.ok) throw new Error(result.message);
+    } else throw new Error("Falta la variante.");
+    setRows(prev => prev.map(entry => {
+      if (entry.key !== row.key) return entry;
+      if (channel === "ml" && entry.ml) return { ...entry, ml: { ...entry.ml, sku } };
+      if (channel === "tn" && entry.tn) return { ...entry, tn: { ...entry.tn, sku } };
+      return entry;
+    }));
+    if (channel === "ml") await onChanged();
+  }
+
+  function field(row: SkuRow, channel: "ml" | "tn") {
+    const source = row[channel];
+    if (!source) return "—";
+    const code = source.sku ?? "";
+    const id = channel + row.key;
+    const label = channel.toUpperCase();
+    return <input className={styles.sku} key={id + ":" + code + ":" + (row.tn?.id ?? "")}
+      aria-label={"SKU " + label + " " + row.key} placeholder="Ingresá el SKU"
+      defaultValue={code} readOnly={saving.includes(id) || saving.includes("copy")}
+      onKeyDown={e => {
+        if (e.key === "Escape") e.currentTarget.value = code;
+        if (e.key === "Escape" || e.key === "Enter") e.currentTarget.blur();
+      }}
+      onBlur={event => {
+        const input = event.currentTarget;
+        if (input.readOnly) return;
+        const value = input.value.trim();
+        if (value === code) { input.value = code; return; }
+        run(id, async () => {
+          try {
+            await write(row, channel, value);
+            failed.current.delete(row.key);
+            api.success("SKU " + label + " guardado");
+          } catch (err) {
+            input.value = code;
+            failed.current.add(row.key);
+            throw err;
+          }
+        });
+      }} />;
+  }
+
+  function unify(key?: string) {
+    setConfirm(false);
+    run("copy", async () => {
+      const current = latest.current;
+      const batch = current.filter(row => (!key || row.key === key) && needsUpdate(row));
+      if (!batch.length) return;
+      if (batch.some(row => failed.current.has(row.key))) throw new Error("Revisá el guardado anterior o volvé a buscar antes de unificar.");
+      const result = await findSkuVariantsAction(ml.trim().toUpperCase(), tn.trim());
+      if (!result.selection || !result.product ||
+        !sameCatalog(current, matchVariants(result.selection, result.product.variants))) {
+        throw new Error("No se pudo verificar el catálogo actual. Volvé a buscar.");
       }
-      for (const row of pending) {
-        if (!row.ml || !row.tn) continue;
-        const sku = row.value.trim();
-        const { target, stock, price } = row.ml;
-        const current = { sku: row.ml.sku, stock, price };
-        if (row.tn.sku !== sku) {
-          const result = await saveTnSkuAction(tn.trim(), row.tn.id, row.tn.sku, sku);
-          if (!result.ok) throw new Error(result.message);
-          const confirmedTn = { ...row.tn, sku };
-          setRows(prev => prev.map(item => item.key === row.key ? { ...item, tn: confirmedTn } : item));
-        }
-        if (row.ml.sku !== sku) {
-          const result = await onSave({ publicationId: target.itemId, target, current, draft: { ...current, sku } });
-          if (!result.ok) throw new Error(result.message);
-          if (result.confirmed.sku !== sku) throw new Error("ML no confirmó el SKU de " + target.itemId);
-        }
-        const updated: SkuRow = { ...row, tn: { ...row.tn, sku }, ml: { ...row.ml, sku }, value: sku };
-        setRows(prev => prev.map(item => item.key === row.key ? updated : item));
-        saved++;
+      for (const row of batch) {
+        if (row.ml?.sku) await write(row, "tn", row.ml.sku.trim());
       }
-      const verified = await findSkuVariantsAction(ml.trim().toUpperCase(), tn.trim());
-      if (!verified.selection || !verified.product) throw new Error("No se pudo comprobar la igualdad final. Volvé a consultar.");
-      const actual = matchVariants(verified.selection, verified.product.variants);
-      const failed = pending.filter(row => {
-        const sku = row.value.trim();
-        return actual.find(entry => entry.key === row.key)?.ml?.sku !== sku ||
-          actual.find(entry => entry.tn?.id === row.tn?.id)?.tn?.sku !== sku;
-      });
-      if (failed.length) {
-        setRows(actual);
-        setError("Hay " + failed.length + " pares sin confirmar en ambos canales. Revisá los valores actuales.");
-      } else api.success("SKU iguales verificados en ambos canales: " + saved);
-    } catch (err) {
-      setError("Pares procesados: " + saved + ". " + (err instanceof Error ? err.message : "Guardado incompleto.") + " Puede haber cambios parciales. Revisá los dos SKU antes de reintentar.");
-    } finally {
-      setConfirm(null);
-      setBusy(null);
-      await onChanged();
-    }
+      api.success("SKU copiados de ML a Tiendanube: " + batch.length);
+    });
   }
 
   return <section className={styles.panel}>
@@ -141,27 +171,26 @@ export function SkuLink({ initialId, onSave, onChanged }: Props) {
       <label>Tiendanube
         <Input placeholder="ID general del producto" inputMode="numeric" required disabled={!!busy} value={tn} onChange={e => { clear(); setTn(e.target.value); }} />
       </label>
-      <Button type="primary" htmlType="submit" disabled={!!busy} loading={busy === "loading"}>Buscar variantes</Button>
+      <Button type="primary" htmlType="submit" disabled={!!busy} loading={loading}>Buscar variantes</Button>
     </form>
     {error && <Typography.Text role="alert" type="danger">{error}</Typography.Text>}
     {title && <>
       <strong>{title}</strong>
-      <div>{pairs.length} pares · {rows.length - pairs.length} sin vincular · {changes.length} cambios pendientes</div>
-      <span>El SKU unificado se completa con el de ML. Editalo o presioná Enter para revisar el cambio. Si falta el par, elegí una variante de TN.</span>
+      <div>{pairs.length} pares · {rows.length - pairs.length} sin vincular · {changes.length} para unificar {busy && "· Guardando…"}</div>
+      <span>Cada SKU se guarda al salir del campo o pulsar Enter. Unificar copia el SKU de ML a Tiendanube.</span>
       <div className={styles.scroll}>
         <table aria-label="Vinculación SKU">
-          <thead><tr>{["Color ML", "Talle ML", "Variante TN", "SKU ML", "SKU TN", "SKU unificado", "Estado"].map(name => <th key={name}>{name}</th>)}</tr></thead>
+          <thead><tr>{["Color ML", "Talle ML", "Variante TN", "SKU ML", "SKU TN", "Acción", "Estado"].map(name => <th key={name}>{name}</th>)}</tr></thead>
           <tbody>{rows.map(row => {
-            const options = rows.flatMap(entry => entry.tn && (!entry.ml || row.key === entry.key) ? [{
+            const options = rows.flatMap(entry => entry.tn && (row.key === entry.key || (!entry.ml && matchesAttributes(row, entry.tn))) ? [{
               value: entry.tn.id,
-              label: [entry.tn.color || "—", entry.tn.size || "—", "#" + entry.tn.id].join(" · "),
+              label: entry.tn.id,
             }] : []);
             const paired = !!row.ml && !!row.tn;
-            const duplicate = duplicates.has(row.key);
+            const duplicate = isDuplicate(row, rows);
             const suggestion = generateSku(row);
             const status = row.ambiguous ? "Ambigua" : !paired ? "Sin coincidencia" : duplicate ? "Duplicado" :
-              !row.value.trim() ? "Sin SKU" : !needsUpdate(row) ? "Iguales" : row.value.trim() === row.tn?.sku ? "Actualizar ML" :
-              row.value.trim() === row.ml?.sku ? "Actualizar TN" : "Ambos canales";
+              !row.ml?.sku?.trim() ? "Sin SKU ML" : needsUpdate(row) ? "Diferentes" : "Iguales";
             const target = row.ml?.target;
             return <tr key={row.key}>
               {(["color", "size"] as const).map(field => <td key={field}>
@@ -171,46 +200,47 @@ export function SkuLink({ initialId, onSave, onChanged }: Props) {
                     value={row[field] ?? row.ml[field] ?? ""} onChange={event => correct(row, field, event.target.value)}
                     onPressEnter={() => match(row)} />
                   {row[field] !== undefined && <small>Original · {row.ml[field] || "—"}</small>}
-                </> : "—"}
+                </> : row.tn?.[field] || "—"}
               </td>)}
               <td>{row.ml ? <>
                 <Select aria-label={"Variante TN para " + row.key} allowClear showSearch={{ optionFilterProp: "label" }}
-                  style={{ width: 206 }} disabled={!!busy} placeholder="Elegí color, talle o ID"
+                  style={{ width: 145 }} disabled={!!busy} placeholder="Elegí ID"
                   open={picker === row.key} onOpenChange={open => setPicker(current => open ? row.key : current === row.key ? "" : current)}
                   options={options} value={row.tn?.id} onChange={id => { setPicker(""); setMissing(""); setRows(prev => pairVariant(prev, row.key, id ?? "")); }}
                   notFoundContent="Sin variantes libres para esta búsqueda" />
                 {!paired && missing === row.key && <small style={{ whiteSpace: "normal", maxWidth: 240, color: "#a44405" }}>
                   {options.length ? "No hay un único par libre con ese color y talle. Seleccioná el ID correcto de la lista." :
-                    "No quedan variantes libres. Revisá los pares asignados o agregá el talle faltante en Tiendanube."}
+                    "No hay un ID libre para ese color y talle. Revisá las variantes en TN."}
                 </small>}
-                {row.manual && paired && <small>Vínculo por SKU o selección manual</small>}
-              </> : <>{row.tn?.color || "—"} · {row.tn?.size || "—"}<small>Disponible para vincular</small></>}</td>
-              <td>{row.ml?.sku && row.ml.sku !== row.value ? <Button type="link" size="small" disabled={!!busy} onClick={() => edit(row, row.ml?.sku ?? "")}>{row.ml.sku}</Button> : row.ml?.sku || "—"}<small>{target?.itemId}{target?.type === "legacy" && target.variationId ? " · " + target.variationId : ""}</small></td>
-              <td>{row.tn?.sku && paired && row.tn.sku !== row.value ?
-                <Button disabled={!!busy} size="small" type="link" title="Usar SKU de Tiendanube" onClick={() => edit(row, row.tn?.sku ?? "")}>{row.tn.sku}</Button> : row.tn?.sku || "—"}<small>{row.tn?.id}</small></td>
-              <td>{row.ml ? <div className={styles.editor}>
-                <Input aria-label={"SKU unificado " + row.key} placeholder="Ingresá el SKU" disabled={!!busy} onPressEnter={() => requestSave(row)}
-                  status={duplicate ? "error" : undefined} value={row.value} onChange={e => edit(row, e.target.value)} />
-                {!row.value && suggestion && <Button disabled={!!busy} onClick={() => edit(row, suggestion)}>Generar SKU</Button>}
-                <Button size="small" type="primary" disabled={!!busy || (paired && (duplicate || !needsUpdate(row)))}
-                  onClick={() => requestSave(row)}>Unificar</Button>
-              </div> : "—"}</td>
+              </> : row.tn?.id}</td>
+              <td>{field(row, "ml")}<small>{target?.itemId}{target?.type === "legacy" && target.variationId ? " · " + target.variationId : ""}</small></td>
+              <td>{field(row, "tn")}</td>
+              <td>{paired ?
+                <Button type="primary" size="small" disabled={loading || saving.includes("copy") || duplicate || !needsUpdate(row)}
+                  onClick={() => unify(row.key)}>Unificar</Button>
+                : row.ml && <Button disabled={busy} size="small" onClick={() => match(row)}>Buscar par</Button>}
+                {row.ml && !row.ml.sku && suggestion &&
+                  <Button size="small" disabled={busy} onClick={() => {
+                    Modal.confirm({ title: "Guardar SKU en Mercado Libre", content: suggestion,
+                      okText: "Guardar", cancelText: "Cancelar",
+                      onOk: () => run("ml" + row.key, () => write(row, "ml", suggestion)) });
+                  }}>Generar SKU</Button>}
+              </td>
               <td><Tag color={status === "Iguales" ? "green" : duplicate || row.ambiguous ? "red" : "orange"}>{status}</Tag></td>
             </tr>;
           })}</tbody>
         </table>
       </div>
       <div className={styles.footer}>
-        <span>Solo se modifican los SKU de los pares confirmados. Precios y stock se conservan.</span>
-        <Button type="primary" disabled={!!busy || !changes.length || changes.some(row => duplicates.has(row.key))}
-          onClick={() => setConfirm("*")}>Unificar todos ({changes.length})</Button>
+        <span>Podés mantener códigos distintos. Unificar solo modifica Tiendanube.</span>
+        <Button type="primary" disabled={busy || !changes.length || changes.some(row => isDuplicate(row, rows))}
+          onClick={() => setConfirm(true)}>Unificar todos ({changes.length})</Button>
       </div>
     </>}
-    <Modal title="Confirmar cambios de SKU" open={confirm !== null} okText="Guardar y unificar" cancelText="Cancelar"
-      onOk={save} confirmLoading={busy === "saving"} onCancel={() => { if (!busy) setConfirm(null); }}>
-      <p>Se actualizará únicamente el canal que tenga un código distinto del SKU elegido.</p>
-      {pending.map(row => <p key={row.key}>
-        {row.ml?.target.itemId} ({row.ml?.color} · {row.ml?.size}) ↔ TN #{row.tn?.id} ({row.tn?.color} · {row.tn?.size})<br />ML {row.ml?.sku || "—"} / TN {row.tn?.sku || "—"} → <strong>{row.value.trim()}</strong>
+    <Modal title="Copiar los SKU de Mercado Libre a Tiendanube" open={confirm}
+      okText="Unificar todos" cancelText="Cancelar" onOk={() => unify()} onCancel={() => setConfirm(false)}>
+      {changes.map(row => <p key={row.key}>
+        {row.tn?.color} · {row.tn?.size} · {row.tn?.id} · {row.tn?.sku || "—"} → <strong>{row.ml?.sku}</strong>
       </p>)}
     </Modal>
   </section>;

@@ -16,10 +16,7 @@ export type SkuRow = {
   key: string;
   ml?: Source;
   tn?: TiendanubeProductVariant;
-  value: string;
   ambiguous: boolean;
-  manual?: boolean;
-  edited?: boolean;
   color?: string;
   size?: string;
 };
@@ -63,20 +60,12 @@ export function matchVariants(selection: PublicationWorkspaceSelection, variants
     const tn = ambiguous ? undefined : matches[0];
     if (tn) used.add(tn.id);
     const id = ml.target.itemId + (ml.target.type === "legacy" ? "-" + ml.target.variationId : "");
-    return { key: id, ml, tn, ambiguous, value: ml.sku?.trim() || tn?.sku?.trim() || "" };
+    return { key: id, ml, tn, ambiguous };
   });
   for (const tn of variants) {
-    if (!used.has(tn.id)) rows.push({ key: "tn-" + tn.id, tn, value: "", ambiguous: false });
+    if (!used.has(tn.id)) rows.push({ key: "tn-" + tn.id, tn, ambiguous: false });
   }
-  // Una vinculación manual confirmada se reconoce por su SKU único al volver a buscar.
-  return rows.reduce((result, row) => {
-    const sku = row.ml?.sku;
-    if (!sku?.trim() || row.tn || items.filter(item => item.sku === sku).length !== 1) return result;
-    const matches = variants.filter(v => v.sku === sku);
-    const variant = matches[0];
-    return matches.length === 1 && variant && !used.has(variant.id)
-      ? pairVariant(result, row.key, variant.id) : result;
-  }, rows);
+  return rows;
 }
 
 export function pairVariant(rows: SkuRow[], key: string, variantId: string): SkuRow[] {
@@ -84,15 +73,19 @@ export function pairVariant(rows: SkuRow[], key: string, variantId: string): Sku
   const candidate = rows.find(row => !row.ml && row.tn?.id === variantId);
   if (!source?.ml || (variantId && !candidate?.tn)) return rows;
   const tn = candidate?.tn;
+  if (tn && !matchesAttributes(source, tn)) return rows;
   const result = rows.filter(row => row !== candidate).map(row => {
     if (row !== source) return row;
-    return {
-      ...row, tn, manual: true, ambiguous: false,
-      value: row.edited ? row.value : row.ml?.sku?.trim() || tn?.sku?.trim() || "",
-    };
+    return { ...row, tn, ambiguous: false };
   });
-  if (source.tn) result.push({ key: "tn-" + source.tn.id, tn: source.tn, ambiguous: false, value: "" });
+  if (source.tn) result.push({ key: "tn-" + source.tn.id, tn: source.tn, ambiguous: false });
   return result;
+}
+
+export function matchesAttributes(row: SkuRow, tn: TiendanubeProductVariant) {
+  if (!row.ml) return false;
+  const key = pairKey({ color: row.color ?? row.ml.color, size: row.size ?? row.ml.size });
+  return !!key && key === pairKey(tn);
 }
 
 export function suggestPair(rows: SkuRow[], row: SkuRow) {
@@ -100,7 +93,8 @@ export function suggestPair(rows: SkuRow[], row: SkuRow) {
   const key = pairKey({ color: row.color ?? row.ml.color, size: row.size ?? row.ml.size });
   const choices = rows.filter(v => !v.ml && v.tn && key && pairKey(v.tn) === key);
   const id = choices[0]?.tn?.id;
-  return choices.length === 1 && id ? pairVariant(rows, row.key, id) : rows;
+  if (choices.length !== 1 || !id) return rows;
+  return pairVariant(rows.map(entry => entry.key === row.key ? row : entry), row.key, id);
 }
 
 export function sameCatalog(rows: SkuRow[], fresh: SkuRow[]) {
@@ -120,13 +114,13 @@ export function generateSku(row: SkuRow) {
     attributes: [{ id: "COLOR", name: "Color", value: row.color ?? source.color }] });
 }
 
-export function isDuplicate(row: SkuRow, rows: SkuRow[]) {
-  const sku = normalize(row.value);
+export function isDuplicate(row: SkuRow, rows: SkuRow[], value = row.ml?.sku) {
+  const sku = normalize(value ?? null);
   return !!sku && rows.some(other => other.key !== row.key &&
-    [other.value, other.ml?.sku, other.tn?.sku].some(value => normalize(value ?? null) === sku));
+    [other.ml?.sku, other.tn?.sku].some(code => normalize(code ?? null) === sku));
 }
 
 export function needsUpdate(row: SkuRow) {
-  const sku = row.value.trim();
-  return !!(row.ml && row.tn && sku && (sku !== row.ml.sku || sku !== row.tn.sku));
+  const sku = row.ml?.sku?.trim();
+  return !!(sku && row.tn && matchesAttributes(row, row.tn) && sku !== row.tn.sku);
 }

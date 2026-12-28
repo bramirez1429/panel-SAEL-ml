@@ -15,11 +15,13 @@ const variant = { id: "54", color: "blanco", size: "s", sku: "OTRO", stock: 1, p
 describe("Vinculación SKU", () => {
   it("prioriza ML y conserva los originales aunque el orden sea distinto", () => {
     const rows = matchVariants(selection, [{ ...variant, id: "55", size: "M" }, variant]);
-    expect(rows[0]).toMatchObject({ value: item.sku, tn: { id: "54", sku: "OTRO" } });
+    expect(rows[0]).toMatchObject({ ml: { sku: item.sku }, tn: { id: "54", sku: "OTRO" } });
     expect(rows.filter(needsUpdate)).toHaveLength(1);
   });
-  it("usa el SKU de TN cuando ML está vacío", () => {
-    expect(matchVariants({ ...selection, publication: { ...item, sku: null } }, [variant])[0]?.value).toBe("OTRO");
+  it("no ofrece copiar en sentido inverso si ML no tiene SKU", () => {
+    const rows = matchVariants({ ...selection, publication: { ...item, sku: null } }, [variant]);
+    expect(rows.some(needsUpdate)).toBe(false);
+    expect(rows[0]?.tn?.sku).toBe("OTRO");
   });
   it("no escribe sobre coincidencias ambiguas o sin talle", () => {
     expect(matchVariants(selection, [variant, { ...variant, id: "55" }]).some(needsUpdate)).toBe(false);
@@ -51,21 +53,14 @@ describe("Vinculación SKU", () => {
     expect(pairVariant(linked, "MLA555", variant.id)).toBe(linked);
   });
 
-  it("propone el SKU de ML para una variante TN sin código y permite editarlo", () => {
-    const rows = matchVariants(selection, [{ ...variant, sku: null }]);
-    const row = rows[0]!;
-    expect(row.value).toBe(item.sku);
-    expect(needsUpdate(row)).toBe(true);
-    expect(needsUpdate({ ...row, value: "  " })).toBe(false);
-    expect(needsUpdate({ ...row, value: "NUEVO" })).toBe(true);
+  it("permite copiar ML a TN cuando TN está vacío", () => {
+    expect(matchVariants(selection, [{ ...variant, sku: null }]).some(needsUpdate)).toBe(true);
   });
 
-  it("mantiene el código escrito al elegir la variante TN por ID", () => {
-    const rows = matchVariants(selection, [{ ...variant, size: "XL", sku: null }]);
-    const edited = rows.map(row => row.ml ? { ...row, edited: true, value: "ROJO-XL" } : row);
-    expect(edited.some(needsUpdate)).toBe(false);
-    const linked = pairVariant(edited, "MLA123", variant.id);
-    expect(linked[0]?.value).toBe("ROJO-XL");
-    expect(linked.filter(needsUpdate)).toHaveLength(1);
+  it("no vincula otro talle aunque coincida el SKU", () => {
+    const rows = matchVariants(selection, [{ ...variant, size: "XL", sku: item.sku }]);
+    expect(rows).toHaveLength(2);
+    expect(pairVariant(rows, "MLA123", variant.id)).toBe(rows);
+    expect(rows.some(needsUpdate)).toBe(false);
   });
 });
