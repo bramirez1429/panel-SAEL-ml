@@ -9,6 +9,10 @@ export const HIDDEN_NAVIGATION_ROUTES = [
   "/ranking-productos",
   "/replicar",
   "/pedidos",
+  "/publicaciones",
+  "/promociones",
+  "/prompts",
+  "/stock-unificado",
 ] as const;
 const hiddenRoutes = new Set<string>(HIDDEN_NAVIGATION_ROUTES);
 
@@ -24,7 +28,7 @@ export type DashboardNavigationEntry =
     }>;
 
 function isTiendanubeSection(section: DashboardSection): boolean {
-  return section.href.startsWith("/tiendanube/");
+  return isTiendanubePath(section.href);
 }
 
 function isSyncSection(section: DashboardSection): boolean {
@@ -75,7 +79,9 @@ export function getSyncSubmenuTitle(section: DashboardSection): string {
 }
 
 export function isTiendanubePath(pathname: string): boolean {
-  return pathname === "/tiendanube" || pathname.startsWith("/tiendanube/");
+  return ["/tiendanube", "/migracion-global", "/calculadora-precios"].some(
+    (route) => pathname === route || pathname.startsWith(route + "/"),
+  );
 }
 
 export function isSyncPath(pathname: string): boolean {

@@ -23,9 +23,11 @@ describe("menús desplegables Tienda Nube y Sincronización", () => {
     if (tiendanube?.kind !== "group") throw new Error("Falta Tienda Nube");
     expect(tiendanube.title).toBe("Tienda Nube");
     expect(tiendanube.sections.map((entry) => entry.href)).toEqual([
+      "/calculadora-precios",
       "/tiendanube/productos",
       "/tiendanube/edicion-masiva",
       "/tiendanube/talles-masivos",
+      "/migracion-global",
     ]);
 
     const sync = groups.find((entry) => entry.key === SYNC_GROUP_KEY);
@@ -55,6 +57,10 @@ describe("menús desplegables Tienda Nube y Sincronización", () => {
         ? [entry.section.href]
         : entry.sections.map((section) => section.href),
     );
+    for (const href of ["/publicaciones", "/promociones", "/prompts", "/stock-unificado"]) {
+      expect(paths).not.toContain(href);
+      expect(dashboardSections.some(section => section.href === href)).toBe(true);
+    }
     expect(paths).not.toContain("/ranking-productos");
     expect(paths).toContain("/ventas");
     expect(paths).not.toContain("/replicar");
@@ -69,12 +75,15 @@ describe("menús desplegables Tienda Nube y Sincronización", () => {
     const links = createDashboardNavigationEntries()
       .filter((entry) => entry.kind === "link")
       .map((entry) => entry.section.href);
-    expect(links).toContain("/calculadora-precios");
+    expect(links).not.toContain("/calculadora-precios");
     expect(links).toContain("/publicacion-promocion");
-    expect(links).toContain("/migracion-global");
+    expect(links).not.toContain("/migracion-global");
   });
 
   it("abre el grupo correcto en rutas principales y subrutas", () => {
+    expect(getMenuGroupForPath("/calculadora-precios")).toBe(TIENDANUBE_GROUP_KEY);
+    expect(getMenuGroupForPath("/migracion-global")).toBe(TIENDANUBE_GROUP_KEY);
+    expect(getMenuGroupForPath("/migracion-global/estado")).toBe(TIENDANUBE_GROUP_KEY);
     expect(getMenuGroupForPath("/tiendanube/productos")).toBe(TIENDANUBE_GROUP_KEY);
     expect(getMenuGroupForPath("/tiendanube/talles-masivos")).toBe(TIENDANUBE_GROUP_KEY);
     expect(getMenuGroupForPath("/sincronizacion")).toBe(SYNC_GROUP_KEY);
