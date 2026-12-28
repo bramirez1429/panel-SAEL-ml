@@ -44,6 +44,7 @@ import {
   type WorkspaceTitleAction,
 } from "./publication-workspace-editor.client";
 import { PublicationWorkspacePromotions, withAccurateWorkspaceColor } from "./publication-workspace-promotions.client";
+import { VariantTable } from "./variant-table.client";
 import { PublicationWorkspaceVariantGroup } from "./publication-workspace-variant-group.client";
 import styles from "./publication-promotion-workspace.module.css";
 import { withPublicationSearchTimeout } from "./publication-search-timeout";
@@ -541,7 +542,7 @@ function PublicationTab({
   return (
     <>
       {selection.type === "family" ? (
-        <FamilyWorkspace family={selection} visualOrder={visualOrder} onChanged={onChanged} onSave={onSave} onStatusChange={onStatusChange} onTitleSave={onTitleSave} getTiendanubeProductByMlAction={getTiendanubeProductByMlAction} />
+        <FamilyWorkspace key={selection.familyId} family={selection} visualOrder={visualOrder} onChanged={onChanged} onSave={onSave} onStatusChange={onStatusChange} onTitleSave={onTitleSave} getTiendanubeProductByMlAction={getTiendanubeProductByMlAction} />
       ) : (
         <div className={styles.publicationSelection}>
           <PublicationWorkspaceEditor
@@ -788,6 +789,7 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
   onTitleSave: WorkspaceTitleAction;
   getTiendanubeProductByMlAction?: GetTiendanubeProductByMlAction;
 }>) {
+  const [editingGroup, setEditingGroup] = useState<string | null>(null);
   const [variantKey, setVariantKey] = useState<string | null>(null);
   const [variantDraft, setVariantDraft] = useState("");
   const [globalPrice, setGlobalPrice] = useState<number | null>(null);
@@ -810,6 +812,7 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
   }));
   const { value: currentGlobalPrice, label: globalPriceLabel } = priceSummary(family.children);
   const selectedVariant = variantGroups.find((group) => group.key === variantKey);
+  const tableOpen = variantGroups.some(group => group.key === editingGroup);
   const globalApplying = applying && !selectedVariant;
   const variantPrice = parseVariantPrice(variantDraft);
   const variantChanges = selectedVariant && variantPrice !== null
@@ -859,9 +862,6 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
       </Typography.Title>
       <Card className={styles.familySummaryCard}>
         <div className={styles.familyHeader}>
-          {family.imageUrl
-            ? <Image alt={family.familyName ?? family.familyId} className={styles.familyImage} preview={false} src={family.imageUrl} />
-            : <span className={styles.familyImagePlaceholder}><PictureOutlined /></span>}
           <div>
             <Typography.Text strong>Family ID: {family.familyId}</Typography.Text>
             <div className={styles.familyTitle}>
@@ -879,7 +879,7 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
               ) : (
                 <Space size={4}>
                   <Typography.Text>{globalPriceLabel}</Typography.Text>
-                  {globalApplying ? <LoadingOutlined aria-label="Guardando precio global" spin /> : <Button aria-label="Editar precio global" disabled={globalApplying} icon={<EditOutlined />} onClick={beginGlobalPriceEdit} size="small" type="text" />}
+                  {globalApplying ? <LoadingOutlined aria-label="Guardando precio global" spin /> : <Button aria-label="Editar precio global" disabled={globalApplying || tableOpen} icon={<EditOutlined />} onClick={beginGlobalPriceEdit} size="small" type="text" />}
                 </Space>
               )}
             </div>
@@ -959,7 +959,7 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
               <Button
                 className={styles.variantPrice}
                 aria-label={`Editar precio de la variante ${group.label}`}
-                disabled={applying || editingGlobalPrice}
+                disabled={applying || editingGlobalPrice || tableOpen}
                 onClick={() => {
                   setProgress(null);
                   setVariantKey(group.key);
@@ -970,20 +970,17 @@ function FamilyWorkspace({ family, visualOrder, onChanged, onSave, onStatusChang
               </Button>
             }
           >
-            <div className={styles.familyChildren}>
-              {group.publications.map((child) => (
-                <PublicationWorkspaceEditor
-                  key={child.itemId}
-                  publication={child}
-                  priceDisabled={applying}
-                  onChanged={onChanged}
-                  onSave={onSave}
-                  onStatusChange={onStatusChange}
-                  onTitleSave={onTitleSave}
-                  getTiendanubeProductByMlAction={getTiendanubeProductByMlAction}
-                />
-              ))}
-            </div>
+            <VariantTable
+              familyId={family.familyId}
+              items={group.publications}
+              disabled={applying || editingGlobalPrice || !!selectedVariant || (tableOpen && editingGroup !== group.key)}
+              editing={editingGroup === group.key}
+              setEditing={open => setEditingGroup(open ? group.key : null)}
+              onSave={onSave}
+              onStatusChange={onStatusChange}
+              onChanged={onChanged}
+              lookup={getTiendanubeProductByMlAction}
+            />
           </PublicationWorkspaceVariantGroup>
         );
       })}

@@ -1,0 +1,16 @@
+.panel { min-width: 0; width: 100%; color: #182946; }
+.toolbar, .sku { display: flex; align-items: center; gap: 6px; }
+.toolbar { flex-wrap: wrap; margin: 8px 0 12px; }
+.toolbar small { color: #526580; margin-right: auto; }
+.scroll { overflow-x: auto; border: 1px solid #dce4ef; border-radius: 12px; }
+.panel table { width: 100%; border-spacing: 0; font-size: 13px; white-space: nowrap; background: white; }
+.panel th, .panel td { padding: 7px 9px; text-align: left; }
+.panel thead th { background: #f1f5fb; padding-block: 12px; }
+.panel tbody th { position: sticky; left: 0; background: white; z-index: 2; box-shadow: 1px 0 #e9eef5; }
+.panel tbody tr:nth-child(odd) > * { border-top: 1px solid #dce4ef; }
+.panel tbody tr:nth-child(even) { color: #475c79; background: #f8fbff; }
+.panel tbody strong { font-size: 16px; }
+.panel .id, .panel td small { display: block; font-size: 11px; color: #536783; margin-top: 4px; }
+.sku { min-width: 188px; }
+.panel input:read-only { color: #354761; }
+.panel input:not(:read-only) { font-weight: 500; }

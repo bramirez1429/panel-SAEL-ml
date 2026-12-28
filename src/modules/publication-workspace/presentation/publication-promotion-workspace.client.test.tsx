@@ -223,7 +223,9 @@ describe("PublicationPromotionWorkspace", () => {
     expect(screen.getByText("MLA2")).toBeInTheDocument();
     expect(screen.getByLabelText("SKU de MLA1")).toHaveValue("SKU-MLA1");
     expect(screen.getByLabelText("Stock de MLA1")).toHaveValue("4");
-    expect(screen.getByText("Remera MLA1")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Variantes por talle" })).toBeInTheDocument();
+    expect(screen.getByLabelText("SKU de MLA1")).toHaveAttribute("readonly");
+    expect(screen.getByTitle("Remera MLA1")).toHaveTextContent("S");
     expect(screen.getByRole("switch", { name: "Estado de MLA1" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Estado de MLA2" })).not.toBeChecked();
     expect(screen.getByText("Total vendidos: 16")).toBeInTheDocument();
@@ -331,9 +333,12 @@ describe("PublicationPromotionWorkspace", () => {
     renderWorkspace(onSearch, onSelect, { onSave });
     await search(user, "456");
     await user.click(await screen.findByRole("button", { name: "Abrir Negro" }));
+    await user.click(screen.getByRole("button", { name: "Editar tabla" }));
     const field = screen.getByLabelText("Precio de MLA2");
     fireEvent.change(field, { target: { value: "34.500" } });
     fireEvent.blur(field);
+    expect(onSave).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Guardar en ML" }));
     await waitFor(() => expect(onSelect).toHaveBeenCalledTimes(2));
     expect(onSave).toHaveBeenCalledTimes(1);
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
