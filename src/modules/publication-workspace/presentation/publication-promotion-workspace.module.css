@@ -1440,3 +1440,11 @@
 
 /* Un único texto de contexto bajo el buscador, también durante la consulta. */
 .searchSectionResults .searchContext { grid-column: 1; grid-row: 2; margin-top: 8px; font-size: 12px; }
+
+/* La vista de SKU utiliza todo el ancho disponible del panel. */
+main:has(.pageWithResults) {
+  padding-inline: clamp(8px, 1.25vw, 24px);
+}
+.pageWithResults, .unifiedWorkspace {
+  grid-template-columns: minmax(0, 1fr);
+}

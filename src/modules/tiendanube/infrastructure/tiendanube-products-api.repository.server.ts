@@ -15,7 +15,7 @@ type CatalogVariantAttribute = Readonly<{
 export class TiendanubeProductsApiRepository implements TiendanubeProductsRepository {
   constructor(private readonly httpClient: Pick<AuthenticatedHttpClient, "get">) {}
 
-  async getProducts(request: TiendanubeProductsRequest): Promise<TiendanubeProductsPage> {
+  async getProducts(request: TiendanubeProductsRequest & { productId?: string }): Promise<TiendanubeProductsPage> {
     const query = new URLSearchParams({
       page: String(request.page),
       limit: String(request.pageSize),
@@ -23,7 +23,9 @@ export class TiendanubeProductsApiRepository implements TiendanubeProductsReposi
     if (request.q.trim()) query.set("q", request.q.trim());
 
     const parsed = tiendanubeProductsResponseSchema.safeParse(
-      await this.httpClient.get(`/tiendanube/products/catalog?${query.toString()}`),
+      await this.httpClient.get(request.productId
+        ? `/tiendanube/products/catalog/${encodeURIComponent(request.productId)}`
+        : `/tiendanube/products/catalog?${query.toString()}`),
     );
     if (!parsed.success) {
       throw new ApiError(

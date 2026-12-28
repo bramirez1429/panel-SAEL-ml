@@ -50,4 +50,22 @@ describe("Vinculación SKU", () => {
     const linked = pairVariant(rows, "MLA123", variant.id);
     expect(pairVariant(linked, "MLA555", variant.id)).toBe(linked);
   });
+
+  it("propone el SKU de ML para una variante TN sin código y permite editarlo", () => {
+    const rows = matchVariants(selection, [{ ...variant, sku: null }]);
+    const row = rows[0]!;
+    expect(row.value).toBe(item.sku);
+    expect(needsUpdate(row)).toBe(true);
+    expect(needsUpdate({ ...row, value: "  " })).toBe(false);
+    expect(needsUpdate({ ...row, value: "NUEVO" })).toBe(true);
+  });
+
+  it("mantiene el código escrito al elegir la variante TN por ID", () => {
+    const rows = matchVariants(selection, [{ ...variant, size: "XL", sku: null }]);
+    const edited = rows.map(row => row.ml ? { ...row, edited: true, value: "ROJO-XL" } : row);
+    expect(edited.some(needsUpdate)).toBe(false);
+    const linked = pairVariant(edited, "MLA123", variant.id);
+    expect(linked[0]?.value).toBe("ROJO-XL");
+    expect(linked.filter(needsUpdate)).toHaveLength(1);
+  });
 });

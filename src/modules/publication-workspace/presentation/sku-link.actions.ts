@@ -1,6 +1,10 @@
 "use server";
 
-import { createGetTiendanubeProductsQuery } from "@/modules/tiendanube/tiendanube.composition.server";
+import { getApiConfig } from "@/shared/api/api-config";
+import { ApiError } from "@/shared/api/api-error";
+import { createAuthenticatedHttpClient } from "@/shared/api/authenticated-http-client.server";
+import { HttpClient } from "@/shared/api/http-client.server";
+import { TiendanubeProductsApiRepository } from "@/modules/tiendanube/infrastructure/tiendanube-products-api.repository.server";
 import { parsePublicationSearch } from "@/shared/lib/publication-search";
 import { searchWorkspacePublicationsAction, selectWorkspacePublicationAction } from "./publication-workspace.actions";
 
@@ -18,17 +22,36 @@ async function loadMl(term: string) {
   return matches.length === 1 ? selectWorkspacePublicationAction({ itemId: first.itemId }) : null;
 }
 
+function client() {
+  return createAuthenticatedHttpClient(new HttpClient(getApiConfig()));
+}
+
 async function loadTn(id: string) {
-  const query = createGetTiendanubeProductsQuery();
-  const direct = await query.execute({ q: id, page: 1, pageSize: 50 });
-  const exact = direct.products.find(product => product.id === id);
-  if (exact) return exact;
-  // Algunos catálogos filtran q solamente por título o SKU.
-  for (let page = 1; ; page++) {
-    const result = await query.execute({ q: "", page, pageSize: 50 });
-    const match = result.products.find(product => product.id === id);
-    if (match || !result.hasMore || result.page !== page || !result.products.length) return match;
+  const repository = new TiendanubeProductsApiRepository(client());
+  const result = await repository.getProducts({ productId: id, page: 1, pageSize: 1, q: "" });
+  return result.products.find(product => product.id === id);
+}
+
+export async function saveTnSkuAction(productId: string, variantId: string, expectedSku: string | null, sku: string) {
+  if (![productId, variantId].every(id => typeof id === "string" && /^[1-9]\d*$/.test(id)) ||
+      typeof sku !== "string" || !sku.trim()) {
+    return { ok: false, message: "Falta el ID de variante o el SKU." } as const;
   }
+  try {
+    const response = await client().patch(
+      "/tiendanube/products/" + productId + "/variants/" + variantId + "/sku",
+      { expectedSku, sku: sku.trim() },
+    );
+    if (response && typeof response === "object" &&
+        "productId" in response && response.productId === productId &&
+        "variantId" in response && response.variantId === variantId &&
+        "sku" in response && response.sku === sku.trim()) return { ok: true } as const;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) {
+      return { ok: false, message: "El SKU cambió en Tiendanube. Volvé a buscar." } as const;
+    }
+  }
+  return { ok: false, message: "Tiendanube no confirmó el SKU de la variante " + variantId + ". Volvé a consultar." } as const;
 }
 
 export async function findSkuVariantsAction(term: string, productId: string) {

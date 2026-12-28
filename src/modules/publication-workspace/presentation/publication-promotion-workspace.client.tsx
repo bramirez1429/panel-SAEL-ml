@@ -247,6 +247,7 @@ export function PublicationPromotionWorkspace({
   return (
     <main
       className={`${styles.page} ${isLanding ? styles.pageLanding : styles.pageWithResults}`}
+      data-dashboard-full-width="true"
       data-layout={isLanding ? "landing" : "results"}
     >
       <div
@@ -335,7 +336,7 @@ export function PublicationPromotionWorkspace({
         </div>
         ) : null}
       </section>
-      <Modal open={skuOpen} title="Vinculación SKU" footer={null} width="92%" onCancel={() => setSkuOpen(false)}>
+      <Modal open={skuOpen} title="Vinculación SKU" footer={null} width="98vw" styles={{ body: { minWidth: 0 } }} onCancel={() => setSkuOpen(false)}>
         <SkuLink initialId={query} onSave={onSave} onChanged={refreshCurrentSelection} />
       </Modal>
       {viewState === "selected" && selection && (
