@@ -65,6 +65,7 @@ export class ReplicationApiRepository implements ReplicationRepository {
       priceTo: parsed.data.priceTo ?? null,
       currency: parsed.data.currency ?? null,
       tags: parsed.data.tags ?? [],
+      variants: parsed.data.variants ?? [],
     };
   }
 }

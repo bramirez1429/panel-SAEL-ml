@@ -1,6 +1,7 @@
 "use client";
 
-import { Alert, Button, Image, Input, InputNumber, Modal, Radio, Select, Space, Spin, Tag, Typography, message } from "antd";
+import { Alert, Button, Image, Input, InputNumber, Modal, Checkbox, Col, Row, Switch, Select, Space, Spin, Typography, message } from "antd";
+import { loadReplicationPreviewAction } from "@/app/(dashboard)/replicar/actions";
 import { useEffect, useRef, useState } from "react";
 
 import type { ReplicationOptions, TiendanubeCategory, TiendanubeReplicationAction } from "../domain/tiendanube-replication.model";
@@ -28,6 +29,8 @@ type Props = Readonly<{
   onResult?: (result: Readonly<{ ok: true; action: TiendanubeReplicationAction } | { ok: false; message: string }>) => void;
 }>;
 
+const defaultSettings = { copyImages: true, copySku: true, copyDescription: true, copyStock: true, publish: false };
+
 const INTEGRATION_ERROR = "integración con tiendanube no está configurada correctamente";
 
 export function TiendanubeReplicationModal({
@@ -35,7 +38,7 @@ export function TiendanubeReplicationModal({
   sourceKey,
   action,
   categories,
-  preview = null,
+  preview: suppliedPreview,
   loadState = "READY",
   loadError = null,
   onLoadRetry,
@@ -43,24 +46,41 @@ export function TiendanubeReplicationModal({
   onClose,
   onResult,
 }: Props) {
+  const [loaded, setLoaded] = useState<ReplicationPreview | null>(null);
+  const [previewError, setPreviewError] = useState(false);
+  const preview = suppliedPreview ?? (loaded?.sourceKey === sourceKey ? loaded : null);
+  useEffect(() => {
+    if (!open || suppliedPreview !== undefined) return;
+    let active = true;
+    setPreviewError(false);
+    setLoaded(null);
+    void loadReplicationPreviewAction(sourceKey).then(result => {
+      if (!active) return;
+      if (result.ok) setLoaded(result.preview);
+      else setPreviewError(true);
+    }).catch(() => { if (active) setPreviewError(true); });
+    return () => { active = false; };
+  }, [open, sourceKey, suppliedPreview]);
   const activeRef = useRef(false);
   const lastOptionsRef = useRef<ReplicationOptions | null>(null);
   const [phase, setPhase] = useState<ReplicationPhase>("CONFIGURING");
   const [title, setTitle] = useState(preview?.title ?? "");
-  const [priceMode, setPriceMode] = useState<ReplicationOptions["priceMode"]>("KEEP_SOURCE");
   const [price, setPrice] = useState<number>();
   const [promotionalPrice, setPromotionalPrice] = useState<number>();
-  const [tagMode, setTagMode] = useState<ReplicationOptions["tagMode"]>("KEEP_SOURCE");
   const [tags, setTags] = useState<string[]>([]);
-  const [categoryId, setCategoryId] = useState<number | undefined>(categories[0]?.id);
+  const [categoryIds, setCategoryIds] = useState<number[]>([]);
+  const [seoTitle, setSeoTitle] = useState("");
+  const [seoDescription, setSeoDescription] = useState("");
+  const [settings, setSettings] = useState(defaultSettings);
+  const categoryId = categoryIds[0];
+  const sourcePrice = preview && preview.priceFrom === preview.priceTo ? preview.priceFrom ?? undefined : undefined;
+  const priceMode = price === undefined || price === sourcePrice ? "KEEP_SOURCE" : "OVERRIDE";
+  const tagMode = tags.length && (!preview || tags.join(",") !== preview.tags.join(",")) ? "OVERRIDE" : "KEEP_SOURCE";
+  const featured = categories.find(c => c.name.trim().toLowerCase() === "destacados");
   const [failure, setFailure] = useState<string | null>(null);
   const [completedAction, setCompletedAction] = useState<TiendanubeReplicationAction | null>(null);
   const [messageApi, contextHolder] = message.useMessage();
   const running = phase === "PROCESSING";
-
-  useEffect(() => {
-    if (categoryId === undefined && categories.length > 0) setCategoryId(categories[0]?.id);
-  }, [categories, categoryId]);
 
   useEffect(() => {
     if (!open) return;
@@ -68,14 +88,15 @@ export function TiendanubeReplicationModal({
     setFailure(null);
     setCompletedAction(null);
     setTitle(preview?.title ?? "");
-    setPriceMode("KEEP_SOURCE");
-    setPrice(undefined);
+    setPrice(sourcePrice);
     setPromotionalPrice(undefined);
-    setTagMode("KEEP_SOURCE");
-    setTags([]);
-    setCategoryId(undefined);
+    setTags([...(preview?.tags ?? [])]);
+    setCategoryIds([]);
+    setSeoTitle("");
+    setSeoDescription("");
+    setSettings(defaultSettings);
     lastOptionsRef.current = null;
-  }, [open, preview?.title, sourceKey]);
+  }, [open, preview, sourcePrice, sourceKey]);
 
   function configuredOptions(): ReplicationOptions | null {
     const normalizedTitle = title.trim();
@@ -83,7 +104,8 @@ export function TiendanubeReplicationModal({
       messageApi.error("El título no puede quedar vacío.");
       return null;
     }
-    if (categoryId === undefined) {
+    if (categoryIds.length > 30) { messageApi.error("Seleccioná hasta 30 categorías."); return null; }
+    if (categoryId === undefined || categoryIds.some(id => !categories.some(c => c.id === id))) {
       messageApi.error("Seleccioná una categoría.");
       return null;
     }
@@ -96,11 +118,7 @@ export function TiendanubeReplicationModal({
       return null;
     }
 
-    const effectivePrice = priceMode === "OVERRIDE"
-      ? price
-      : preview && preview.priceFrom !== null && preview.priceFrom === preview.priceTo
-        ? preview.priceFrom
-        : undefined;
+    const effectivePrice = price ?? preview?.priceFrom ?? undefined;
     if (promotionalPrice !== undefined && effectivePrice !== undefined && promotionalPrice >= effectivePrice) {
       messageApi.error("El precio promocional debe ser menor que el precio normal.");
       return null;
@@ -116,7 +134,9 @@ export function TiendanubeReplicationModal({
       ...(normalizedTitle ? { title: normalizedTitle } : {}),
       priceMode,
       tagMode,
-      categoryId,
+      categoryId, categoryIds, ...settings,
+      ...(seoTitle.trim() ? { seoTitle: seoTitle.trim() } : {}),
+      ...(seoDescription.trim() ? { seoDescription: seoDescription.trim() } : {}),
       ...(priceMode === "OVERRIDE" && price !== undefined ? { price } : {}),
       ...(promotionalPrice !== undefined ? { promotionalPrice } : {}),
       ...(tagMode === "OVERRIDE" ? { tags: normalizedTags } : {}),
@@ -161,12 +181,14 @@ export function TiendanubeReplicationModal({
   }
 
   const isIntegrationError = loadError?.toLocaleLowerCase().includes(INTEGRATION_ERROR) ?? false;
-  const modalLoadState = loadState === "READY" ? null : loadState;
+  const waiting = suppliedPreview === undefined && !preview && !previewError;
+  const modalLoadState = loadState === "READY" ? (waiting ? "LOADING" : null) : loadState;
   const close = running ? undefined : onClose;
 
   return <>
     {contextHolder}
     <Modal
+      width={760} centered styles={{ body: { maxHeight: "72dvh", overflowY: "auto", paddingRight: 6 } }}
       open={open}
       title="Replicar en Tiendanube"
       closable={!running}
@@ -186,40 +208,77 @@ export function TiendanubeReplicationModal({
     >
       {modalLoadState === "LOADING" ? <Space direction="vertical" style={{ width: "100%" }}><Spin size="large" /><Typography.Text>Cargando información de replicación...</Typography.Text></Space> : null}
       {modalLoadState === "LOAD_ERROR" ? <Alert type={isIntegrationError ? "warning" : "error"} showIcon message={loadError} /> : null}
-      {modalLoadState === null && preview ? <Space direction="vertical" size="small" style={{ width: "100%" }}>{preview.thumbnailUrl ? <Image preview={false} src={preview.thumbnailUrl} alt="" /> : null}<Typography.Text strong>Título</Typography.Text><Input aria-label="Título" value={title} onChange={(event) => setTitle(event.target.value)} /></Space> : null}
-      {modalLoadState === null && phase === "CONFIGURING" ? <ReplicationConfiguration categories={categories} categoryId={categoryId} priceMode={priceMode} price={price} promotionalPrice={promotionalPrice} tagMode={tagMode} tags={tags} onCategoryChange={setCategoryId} onPriceChange={setPrice} onPromotionalPriceChange={setPromotionalPrice} onPriceModeChange={setPriceMode} onTagModeChange={setTagMode} onTagsChange={setTags} /> : null}
+      {modalLoadState === null && phase === "CONFIGURING" ? <Space direction="vertical" size={16} style={{ width: "100%" }}>
+        {previewError && <Alert type="warning" message="Sin vista previa. Los campos vacíos conservan los datos de Mercado Libre." />}
+        {preview && <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          {preview.thumbnailUrl && <Image preview={false} src={preview.thumbnailUrl} width={72} height={78} style={{ objectFit: "contain" }} alt="" />}
+          <div style={{ flex: 1 }}>
+            <Typography.Text strong>Título del producto</Typography.Text>
+            <Input aria-label="Título" value={title} onChange={event => setTitle(event.target.value)} />
+          </div>
+        </div>}
+        {preview?.variants?.length ? <details>
+          <summary style={{ color: "#1668dc", cursor: "pointer" }}>Ver variantes de Mercado Libre ({preview.variants.length})</summary>
+          <div style={{ overflowX: "auto", maxHeight: 200 }}>
+            <table style={{ width: "100%", textAlign: "left" }}>
+              <thead><tr><th>Variante</th><th>SKU</th><th>Stock</th><th>Precio</th></tr></thead>
+              <tbody>{preview.variants.map((v, i) => <tr key={i}><td>{v.label}</td><td>{v.sku || "—"}</td><td>{v.stock}</td><td>$ {v.price.toLocaleString("es-AR")}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </details> : null}
+        <div>
+          <Typography.Text strong>Categorías de Tiendanube <span style={{ color: "#cf1322" }}>*</span></Typography.Text>
+          <Select<number[]> mode="multiple" showSearch optionFilterProp="label" aria-label="Categorías de Tiendanube" aria-required
+            placeholder="Buscá y seleccioná una o más categorías" style={{ width: "100%", marginTop: 4 }}
+            value={categoryIds} onChange={setCategoryIds} maxCount={30}
+            options={categories.map(c => ({ label: c.name, value: c.id }))} />
+          {!categories.length && <Alert type="warning" message="No hay categorías disponibles. Revisá la conexión y las categorías de Tiendanube." />}
+        </div>
+        <Row gutter={[12, 10]}>
+          <Col xs={24} sm={8}>Precio Mercado Libre
+            <Input disabled value={sourcePrice != null ? "$ " + sourcePrice.toLocaleString("es-AR") : preview?.priceFrom != null ? "$ " + preview.priceFrom + " – " + preview.priceTo : "Según publicación"} />
+          </Col>
+          <Col xs={24} sm={8}>Precio Tiendanube
+            <InputNumber<number> aria-label="Precio normal" prefix="$" placeholder="Por variante" value={price ?? null} onChange={v => setPrice(v ?? undefined)} style={{ width: "100%" }} />
+          </Col>
+          <Col xs={24} sm={8}>Precio promocional
+            <InputNumber<number> aria-label="Precio promocional TN" prefix="$" placeholder="Opcional" value={promotionalPrice ?? null} onChange={v => setPromotionalPrice(v ?? undefined)} style={{ width: "100%" }} />
+          </Col>
+        </Row>
+        {sourcePrice === undefined && <Typography.Text type="secondary">Dejá el precio vacío para mantener los precios de cada variante.</Typography.Text>}
+        <div>
+          <Typography.Text strong>Opciones de réplica</Typography.Text>
+          <Row gutter={[10, 8]} style={{ marginTop: 8 }}>
+            {([["copyImages", "Copiar imágenes"], ["copySku", "Mantener SKU por variante"], ["copyDescription", "Copiar descripción"], ["copyStock", "Copiar stock disponible"]] as const).map(([key, label]) =>
+              <Col xs={24} sm={12} key={key}><Checkbox checked={settings[key]} onChange={e => setSettings({ ...settings, [key]: e.target.checked })}>{label}</Checkbox></Col>)}
+          </Row>
+          {!settings.copyStock && <Typography.Text type="secondary">Los productos nuevos se crean con stock cero.</Typography.Text>}
+          {featured && <div style={{ marginTop: 10 }}><Checkbox checked={categoryIds.includes(featured.id)}
+            onChange={e => setCategoryIds(e.target.checked ? [...categoryIds, featured.id] : categoryIds.filter(id => id !== featured.id))}>
+            Agregar a la categoría Destacados</Checkbox></div>}
+        </div>
+        <details>
+          <summary style={{ cursor: "pointer", fontWeight: 600 }}>SEO y búsqueda en la tienda</summary>
+          <Row gutter={[12, 10]} style={{ marginTop: 10 }}>
+            <Col xs={24} sm={16}>Etiquetas
+              <Select<string[]> mode="tags" aria-label="Etiquetas" tokenSeparators={[","]} placeholder="Mantener las de Mercado Libre" value={tags} onChange={setTags} style={{ width: "100%" }} />
+            </Col>
+            <Col xs={24} sm={8}>Marca<Input aria-label="Marca" disabled value="SAEL" /></Col>
+            <Col span={24}>Título SEO (opcional)
+              <Input aria-label="Título SEO" maxLength={70} showCount value={seoTitle} onChange={e => setSeoTitle(e.target.value)} />
+            </Col>
+            <Col span={24} style={{ paddingBottom: 22 }}>Descripción SEO (opcional)
+              <Input.TextArea aria-label="Descripción SEO" rows={2} maxLength={160} showCount value={seoDescription} onChange={e => setSeoDescription(e.target.value)} />
+            </Col>
+          </Row>
+        </details>
+        <Space><Switch aria-label="Publicar al replicar" checked={settings.publish} onChange={publish => setSettings({ ...settings, publish })} />Publicar al replicar</Space>
+        {!settings.publish && <Typography.Text type="secondary">El producto quedará oculto, incluso si ya existe en Tiendanube.</Typography.Text>}
+      </Space> : null}
       {modalLoadState === null && phase === "PROCESSING" ? <Space direction="vertical" align="center" style={{ width: "100%" }}><Spin size="large" /><Typography.Text>Replicando publicación...</Typography.Text></Space> : null}
       {modalLoadState === null && phase === "SUCCESS" ? <Alert type="success" showIcon message="Replicado correctamente en Tiendanube." description={completedAction === "created" ? "Producto creado correctamente en Tiendanube." : "Producto actualizado correctamente en Tiendanube."} /> : null}
       {modalLoadState === null && phase === "REPLICATION_ERROR" ? <Alert type="error" showIcon message={failure} /> : null}
     </Modal>
-  </>;
-}
-
-function ReplicationConfiguration({ categories, categoryId, priceMode, price, promotionalPrice, tagMode, tags, onCategoryChange, onPriceChange, onPromotionalPriceChange, onPriceModeChange, onTagModeChange, onTagsChange }: Readonly<{
-  categories: readonly TiendanubeCategory[];
-  categoryId?: number;
-  priceMode: ReplicationOptions["priceMode"];
-  price?: number;
-  promotionalPrice?: number;
-  tagMode: ReplicationOptions["tagMode"];
-  tags: string[];
-  onCategoryChange: (value: number) => void;
-  onPriceChange: (value: number | undefined) => void;
-  onPromotionalPriceChange: (value: number | undefined) => void;
-  onPriceModeChange: (value: ReplicationOptions["priceMode"]) => void;
-  onTagModeChange: (value: ReplicationOptions["tagMode"]) => void;
-  onTagsChange: (value: string[]) => void;
-}>) {
-  return <>
-    <p>¿Mantener precio de Mercado Libre?</p>
-    <Radio.Group value={priceMode === "KEEP_SOURCE"} onChange={(event) => onPriceModeChange(event.target.value ? "KEEP_SOURCE" : "OVERRIDE")} options={[{ label: "Sí", value: true }, { label: "No", value: false }]} />
-    {priceMode === "OVERRIDE" ? <><Typography.Text>Precio normal</Typography.Text><InputNumber aria-label="Precio normal" placeholder="Precio normal" prefix="$" min={0.01} value={price} onChange={(value) => onPriceChange(value ?? undefined)} style={{ width: "100%" }} /></> : null}
-    <Typography.Text>Precio promocional TN (opcional)</Typography.Text>
-    <InputNumber aria-label="Precio promocional TN" placeholder="Precio promocional TN" prefix="$" min={0.01} value={promotionalPrice} onChange={(value) => onPromotionalPriceChange(value ?? undefined)} style={{ width: "100%" }} />
-    <p>¿Mantener tags de Mercado Libre?</p>
-    <Radio.Group value={tagMode === "KEEP_SOURCE"} onChange={(event) => onTagModeChange(event.target.value ? "KEEP_SOURCE" : "OVERRIDE")} options={[{ label: "Sí", value: true }, { label: "No", value: false }]} />
-    {tagMode === "OVERRIDE" ? <Select mode="tags" aria-label="Tags" tokenSeparators={[","]} placeholder="Agregar tags" value={tags} onChange={onTagsChange} style={{ width: "100%", marginTop: 12 }} /> : null}
-    <Select aria-label="Categoría" placeholder="Seleccionar categoría" value={categoryId} onChange={onCategoryChange} options={categories.map((category) => ({ label: category.name, value: category.id }))} style={{ width: "100%", marginTop: 12 }} />
   </>;
 }
 
@@ -240,7 +299,7 @@ function modalFooter({ loadState, phase, close, start, retry, back, integrationE
   }
   if (phase === "SUCCESS") return <Button type="primary" onClick={close}>Listo</Button>;
   if (phase === "REPLICATION_ERROR") return <Space><Button onClick={back}>Volver</Button><Button type="primary" onClick={retry}>Reintentar</Button></Space>;
-  return <Space><Button onClick={close}>Cancelar</Button><Button type="primary" onClick={start}>Replicar</Button></Space>;
+  return <Space><Button onClick={close}>Cancelar</Button><Button type="primary" onClick={start}>Replicar en Tiendanube</Button></Space>;
 }
 
 function normalizeTags(values: readonly string[]): string[] {

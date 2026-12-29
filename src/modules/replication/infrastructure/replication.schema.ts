@@ -31,6 +31,9 @@ export const replicationPreviewResponseSchema = z.object({
   priceTo: z.number().nullable().optional(),
   currency: z.string().nullable().optional(),
   tags: z.array(z.string()).optional(),
+  variants: z.array(z.object({
+    label: z.string(), sku: z.string().nullable(), price: z.number(), stock: z.number(),
+  })).optional(),
 });
 
 export const replicationVisitsResponseSchema = z.object({

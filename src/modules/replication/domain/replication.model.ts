@@ -23,6 +23,7 @@ export type ReplicationPreview = Readonly<{
   priceTo: number | null;
   currency: string | null;
   tags: readonly string[];
+  variants?: readonly { label: string; sku: string | null; price: number; stock: number }[];
 }>;
 
 export type ReplicationVisitsProduct = Readonly<{
