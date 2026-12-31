@@ -1,4 +1,5 @@
 import "server-only";
+import { z } from "zod";
 
 import type { AuthenticatedHttpClient } from "@/shared/api/authenticated-http-client.server";
 import { ApiError } from "@/shared/api/api-error";
@@ -74,6 +75,23 @@ export class PromotionsApiRepository implements PromotionsRepository {
       throw invalidResponse("Items de campaÃ±a de promociÃ³n invÃ¡lidos.", parsed.error);
     }
     return parsed.data;
+  }
+
+  async quotePrice(itemId: string, price: number) {
+    const response = await this.http.get(
+      `/mercadolibre/direct/promociones/${encodeURIComponent(itemId)}/cotizacion?price=${price.toFixed(2)}`,
+      { timeoutMs: PREVIEW_TIMEOUT_MS },
+    );
+    return z.discriminatedUnion("ok", [
+      z.object({
+        ok: z.literal(true),
+        saleFeeAmount: z.number(),
+        shippingCostAmount: z.number(),
+        estimatedNetAmount: z.number(),
+        incompleteLogistics: z.boolean(),
+      }),
+      z.object({ ok: z.literal(false), reason: z.enum(["commission", "shipping", "publication"]) }),
+    ]).parse(response);
   }
 
   async getOptions(itemId: string): Promise<readonly PromotionOption[]> {

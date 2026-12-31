@@ -630,6 +630,10 @@ function SelectionCell({
   const option = row.option;
 
   if (!option) return null;
+  if (option.type === "PRICE_DISCOUNT" && option.status === "candidate" && option.canApply &&
+      (!option.startDate || !option.finishDate)) {
+    return <Checkbox disabled aria-label="Completá las fechas en Cotizar" title="Completá las fechas en Cotizar" />;
+  }
 
   if (!hasVisibleAction(option)) {
     return (
@@ -704,6 +708,11 @@ function TaskAction({
   onLegacy: () => void;
   onParticipate?: (option: PromotionOption) => void;
 }>) {
+  if (option.type === "PRICE_DISCOUNT" && option.status === "candidate" &&
+      option.canApply && onParticipate) {
+    return <Button size="small" type="primary" onClick={() => onParticipate(option)}>Cotizar</Button>;
+  }
+
   if (!hasVisibleAction(option)) {
     return <span>Solo lectura</span>;
   }
@@ -887,7 +896,6 @@ function completeLegacyOption(
     option.type === "PRICE_DISCOUNT"
   ) {
     return (
-      option.promotionPrice !== null &&
       Boolean(
         option.startDate &&
           option.finishDate,

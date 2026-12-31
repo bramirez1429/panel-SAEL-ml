@@ -22,6 +22,14 @@ import {
   PublicationCell,
 } from "./promotions-table-cells";
 
+it("traduce descuentos individuales sin ocultar nombres reales", () => {
+  const discount = { ...option(), type: "PRICE_DISCOUNT", name: null };
+  const view = render(<PromotionContent option={discount} />);
+  expect(screen.getByText("Descuento individual")).toBeInTheDocument();
+  view.rerender(<PromotionContent option={{ ...discount, name: "Semana SAEL" }} />);
+  expect(screen.getByText("Semana SAEL")).toBeInTheDocument();
+});
+
 describe("talle en promociones", () => {
   const publication = {
     itemId: "MLA123", familyId: "123", title: "Remera Nena Pack 6 Pack 10 3 Unidades",

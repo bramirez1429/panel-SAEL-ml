@@ -38,8 +38,7 @@ export function canEditPromotionPrice(option: PromotionOptionLike): boolean {
   if (type === "SELLER_CAMPAIGN") {
     return option.promotionSubtype === "FLEXIBLE_PERCENTAGE" && option.requiresPriceSelection === true;
   }
-  if (type !== "PRICE_DISCOUNT") return false;
-  return option.requiresPriceSelection === true;
+  return type === "PRICE_DISCOUNT";
 }
 
 export function promotionEditabilityReason(option: PromotionOptionLike): string {

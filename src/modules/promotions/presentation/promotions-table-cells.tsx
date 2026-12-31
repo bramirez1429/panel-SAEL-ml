@@ -191,7 +191,7 @@ export function PromotionCampaignTag({ option }: Readonly<{ option: PromotionOpt
         lineHeight: 1.25,
       }}
     >
-      {option.name?.trim() || campaignLabel(option)}
+      {optionName(option)}
     </span>
   );
 }
@@ -357,6 +357,9 @@ export function NetCell({
           >
             estimado
           </Typography.Text>
+          {option.saleEstimate ? (
+            <div style={{ fontSize: 11 }}>Comisión {money(option.saleEstimate.saleFeeAmount)}</div>
+          ) : null}
         </div>
       </div>
     );
@@ -384,9 +387,12 @@ export function NetCell({
     );
   }
 
+  if (option.type === "PRICE_DISCOUNT" && option.status === "candidate" && option.canApply) {
+    return "Elegí un precio en Cotizar";
+  }
   return option.requiresPriceSelection === true
     ? "Se calcula al elegir precio"
-    : "No disponible";
+    : option.promotionPrice == null ? "Falta el precio de la oferta" : "Sin cotización de comisión o envío";
 }
 
 export function RecommendationText({
@@ -417,10 +423,15 @@ export function RecommendationText({
 export function optionName(
   option: PromotionOption,
 ): string {
-  return (
-    option.name ??
-    "Promoción de Mercado Libre"
-  );
+  const name = option.name?.trim();
+  if (name && name.toUpperCase() !== option.type?.toUpperCase()) return name;
+  switch (option.type?.toUpperCase()) {
+    case "PRICE_DISCOUNT": return "Descuento individual";
+    case "DEAL": return "Campaña tradicional";
+    case "SMART": return "Campaña inteligente";
+    case "SELLER_CAMPAIGN": return "Campaña del vendedor";
+    default: return campaignLabel(option);
+  }
 }
 
 export function finalPriceOf(

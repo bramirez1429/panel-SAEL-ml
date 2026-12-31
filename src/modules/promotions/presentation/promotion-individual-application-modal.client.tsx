@@ -1,13 +1,14 @@
 "use client";
 
 import { Alert, Button, Modal, Space, Typography, message } from "antd";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { publicationTitlePresentation } from "@/shared/lib/publication-size";
 import { PublicationSizeTag } from "@/shared/ui/publication-size-tag";
 
 import type { PromotionRow } from "../domain/promotion.model";
 import type { PromotionOption } from "../domain/promotions.repository";
+import { quotePromotionPrice } from "./promotion-options.action";
 import { applySelectionWithRetry } from "./apply-selection-with-retry.client";
 import { PromotionCurrencyInput } from "./promotion-bulk-price-editor.client";
 import {
@@ -49,11 +50,21 @@ export function PromotionIndividualApplicationModal({
   const invalidateOptions = usePromotionGlobalStore((state) => state.invalidateOptions);
   const editable = canEditPromotionPrice(option);
   const originalPrice = option.originalPrice ?? publication.price;
+  const individual = option.type === "PRICE_DISCOUNT" && option.status === "candidate";
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Argentina/Buenos_Aires" }).format(new Date());
+  const earliest = option.startDate?.slice(0, 10) || today;
+  const latest = option.finishDate?.slice(0, 10) || "";
+  const minStart = earliest > today ? earliest : today;
+  const [start, setStart] = useState(minStart);
+  const [finish, setFinish] = useState(latest);
+  const validDates = Boolean(start && finish && start >= minStart && finish >= start &&
+    (!latest || finish <= latest) && Date.parse(finish) - Date.parse(start) < 14 * 86400000);
   const hasUnappliedDraft = editable && draftPrice !== selectedPrice;
-  const canApplyDraft = editable && validSelectionPrice(selection, draftPrice);
+  const canApplyDraft = editable && validSelectionPrice(selection, draftPrice) &&
+    (!individual || (draftPrice !== null && originalPrice !== null && draftPrice < originalPrice));
   const canParticipate = (
     editable ? validSelectionPrice(selection, selectedPrice) : option.canApply
-  ) && !hasUnappliedDraft;
+  ) && !hasUnappliedDraft && (!individual || (canApplyDraft && validDates && priceApplied));
   const displayedPromotionPrice = priceApplied
     ? selectedPrice
     : option.promotionPrice;
@@ -78,7 +89,14 @@ export function PromotionIndividualApplicationModal({
         itemId: publication.itemId,
         option: !editable || selectedPrice === null
           ? option
-          : { ...option, promotionPrice: selectedPrice },
+          : {
+              ...option,
+              promotionPrice: selectedPrice,
+              ...(individual ? {
+                startDate: option.startDate?.startsWith(start) ? option.startDate : start + "T00:00:00-03:00",
+                finishDate: option.finishDate?.startsWith(finish) ? option.finishDate : finish + "T23:59:59-03:00",
+              } : {}),
+            },
         selectedPrice: editable ? selectedPrice : null,
       });
 
@@ -127,7 +145,7 @@ export function PromotionIndividualApplicationModal({
           disabled={!canParticipate || running}
           onClick={() => void participate()}
         >
-          Participar
+          {individual ? "Confirmar participación" : "Participar"}
         </Button>
       )}
     >
@@ -165,6 +183,7 @@ export function PromotionIndividualApplicationModal({
               <PromotionCurrencyInput
                 aria-label="Nuevo precio promocional"
                 controls={false}
+                disabled={running}
                 min={option.minPromotionPrice ?? undefined}
                 max={option.maxPromotionPrice ?? undefined}
                 status={draftPrice === null || validSelectionPrice(selection, draftPrice) ? undefined : "error"}
@@ -175,12 +194,36 @@ export function PromotionIndividualApplicationModal({
                 }}
                 style={{ width: 280 }}
               />
-              <Button disabled={!canApplyDraft} onClick={applyDraftPrice}>Aplicar</Button>
+              <Button disabled={!canApplyDraft || running} onClick={applyDraftPrice}>
+                {individual ? "Usar precio" : "Aplicar"}
+              </Button>
             </Space>
             <Typography.Text>
               Descuento aprox.: {percentage(promotionDiscountPercent(originalPrice, draftPrice))}
             </Typography.Text>
-            {hasUnappliedDraft ? (
+            {individual ? (
+              <>
+                <Typography.Text type="secondary">
+                  Ingresá un precio menor al actual. Mínimo ML {money(option.minPromotionPrice)} · Máximo ML {money(option.maxPromotionPrice)}
+                </Typography.Text>
+                {priceApplied ? <Typography.Text type="success">Precio elegido para confirmar</Typography.Text> : null}
+                {option.mercadoLibreContributionAmount != null && option.mercadoLibreContributionAmount > 0 ? (
+                  <PriceLine label="Aporte ML de la oferta original" value={money(option.mercadoLibreContributionAmount)} />
+                ) : null}
+                {canApplyDraft && draftPrice !== null ? (
+                  <PriceQuote key={draftPrice} itemId={publication.itemId} price={draftPrice} />
+                ) : null}
+                <Space wrap>
+                  <label>Desde <input type="date" min={minStart} max={latest || undefined}
+                    value={start} disabled={running} onChange={(event) => setStart(event.target.value)} /></label>
+                  <label>Hasta <input type="date" min={start || minStart} max={latest || undefined}
+                    value={finish} disabled={running} onChange={(event) => setFinish(event.target.value)} /></label>
+                </Space>
+                {!validDates ? <Typography.Text type="warning">Elegí un período de hasta 14 días dentro de las fechas permitidas.</Typography.Text> : null}
+                <Alert type="warning" showIcon title="Cotizar y usar el precio no publican cambios. Confirmar la participación puede reemplazar promociones activas." />
+              </>
+            ) : null}
+            {hasUnappliedDraft && !individual ? (
               <Typography.Text type="warning">Presioná Aplicar para usar este precio.</Typography.Text>
             ) : null}
           </Space>
@@ -189,6 +232,44 @@ export function PromotionIndividualApplicationModal({
         {failure ? <Alert showIcon type="error" title={failure} /> : null}
       </Space>
     </Modal>
+  );
+}
+
+function PriceQuote({ itemId, price }: Readonly<{ itemId: string; price: number }>) {
+  const [quote, setQuote] = useState<Awaited<ReturnType<typeof quotePromotionPrice>> | null>(null);
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(() => {
+      void quotePromotionPrice(itemId, price)
+        .then((result) => { if (active) setQuote(result); })
+        .catch(() => { if (active) setQuote({ ok: false, reason: "connection" }); });
+    }, 550);
+    return () => { active = false; clearTimeout(timer); };
+  }, [itemId, price]);
+
+  if (!quote) return <Typography.Text>Calculando cuánto recibís…</Typography.Text>;
+  if (!quote.ok) {
+    const reasons = {
+      commission: "Mercado Libre no devolvió la comisión para este precio.",
+      shipping: "Faltan datos de envío o Mercado Libre no pudo cotizarlo.",
+      publication: "Faltan datos de la publicación para calcular los cargos.",
+      connection: "No se pudo consultar la cotización. Volvé a intentarlo.",
+    };
+    return <Alert showIcon type="warning" title={reasons[quote.reason]} />;
+  }
+
+  return (
+    <Space orientation="vertical" size={2}>
+      <PriceLine label="Precio promocional" value={money(price)} />
+      <PriceLine label="Aporte adicional de ML" value="Sin incluir en la simulación" />
+      <PriceLine label="Comisión" value={money(quote.saleFeeAmount)} />
+      <PriceLine label="Envío a tu cargo" value={money(quote.shippingCostAmount)} />
+      <PriceLine label="Recibís estimado" value={money(quote.estimatedNetAmount)} />
+      <Typography.Text type="secondary">
+        Antes de retenciones. No se presupone un aporte adicional de Mercado Libre.
+      </Typography.Text>
+      {quote.incompleteLogistics ? <Typography.Text type="warning">Faltan datos de logística o peso facturable. Los cargos pueden variar.</Typography.Text> : null}
+    </Space>
   );
 }
 
