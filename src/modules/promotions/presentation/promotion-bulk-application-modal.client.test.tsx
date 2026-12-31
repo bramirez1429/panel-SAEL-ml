@@ -28,6 +28,26 @@ describe("aplicación masiva secuencial", () => {
   });
   afterEach(cleanup);
 
+  it("pide fechas solo para descuentos individuales sin período antes de confirmar", async () => {
+    const user = userEvent.setup();
+    mocks.apply.mockResolvedValue({ ok: true });
+    select(selection("MLA1", option({ type: "PRICE_DISCOUNT", name: null, id: null })));
+    render(<PromotionSelectionSummary />);
+    await openPricing(user);
+    expect(screen.queryByRole("button", { name: /Confirmar 1/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Desde"), { target: { value: "2099-01-01" } });
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2099-01-15" } });
+    expect(screen.queryByRole("button", { name: /Confirmar 1/ })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Hasta"), { target: { value: "2099-01-14" } });
+    expect(mocks.apply).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Confirmar 1 promociones" }));
+    await waitFor(() => expect(mocks.apply).toHaveBeenCalledWith(expect.objectContaining({
+      option: expect.objectContaining({
+        startDate: "2099-01-01T00:00:00-03:00", finishDate: "2099-01-14T23:59:59-03:00",
+      }),
+    })));
+  });
+
   it("una campaña muestra un solo input de campaña y conserva la edición individual", async () => {
     const user = userEvent.setup();
     select(selection("MLA1"));

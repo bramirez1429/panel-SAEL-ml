@@ -630,10 +630,6 @@ function SelectionCell({
   const option = row.option;
 
   if (!option) return null;
-  if (option.type === "PRICE_DISCOUNT" && option.status === "candidate" && option.canApply &&
-      (!option.startDate || !option.finishDate)) {
-    return <Checkbox disabled aria-label="Completá las fechas en Cotizar" title="Completá las fechas en Cotizar" />;
-  }
 
   if (!hasVisibleAction(option)) {
     return (
@@ -826,7 +822,7 @@ export function isApplicablePromotionOption(
     return Boolean(option.id);
   }
 
-  return completeLegacyOption(option);
+  return option.type === "PRICE_DISCOUNT" || completeLegacyOption(option);
 }
 
 function dealSelection(
