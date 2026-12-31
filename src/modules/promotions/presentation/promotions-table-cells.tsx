@@ -181,6 +181,7 @@ export function PromotionCampaignTag({ option }: Readonly<{ option: PromotionOpt
       style={{
         display: "inline-block",
         maxWidth: 210,
+        overflowWrap: "anywhere",
         padding: "3px 7px",
         borderRadius: 3,
         background: "#333",
@@ -190,7 +191,7 @@ export function PromotionCampaignTag({ option }: Readonly<{ option: PromotionOpt
         lineHeight: 1.25,
       }}
     >
-      {campaignLabel(option)}
+      {option.name?.trim() || campaignLabel(option)}
     </span>
   );
 }

@@ -629,7 +629,16 @@ function SelectionCell({
 }>) {
   const option = row.option;
 
-  if (!option || !hasVisibleAction(option)) return null;
+  if (!option) return null;
+
+  if (!hasVisibleAction(option)) {
+    return (
+      <Checkbox
+        aria-label={`Seleccionar ${optionName(option)} (solo lectura)`}
+        disabled
+      />
+    );
+  }
 
   if (canEditPromotionPrice(option) && option.status !== "candidate") {
     const selection = promotionSelection(row.publication, option);

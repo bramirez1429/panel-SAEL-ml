@@ -43,5 +43,6 @@ it("conserva el talle al cargar una promoción sin acciones disponibles", async 
   expect(await screen.findByText("Solo lectura")).toBeInTheDocument();
   expect(screen.getByText("Talle M")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Participar" })).not.toBeInTheDocument();
-  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  expect(screen.getByText("Verano")).toBeInTheDocument();
+  expect(screen.getByRole("checkbox", { name: /Verano/ })).toBeDisabled();
 });

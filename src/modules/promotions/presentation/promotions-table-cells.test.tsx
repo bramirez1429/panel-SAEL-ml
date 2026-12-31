@@ -95,7 +95,7 @@ describe(
 
         expect(
           screen.getByText(
-            "CYBER FEST",
+            "Cyber Fest 09.09",
           ),
         ).toBeInTheDocument();
 
