@@ -276,6 +276,7 @@ function PublicationVariantPreview({
           <PromotionsTable
             directParticipation
             loadAllOnMount
+            showReadOnlyOptions
             page={page}
             selectedForRemoval={selectedForRemoval}
             onChanged={onChanged}

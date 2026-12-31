@@ -69,6 +69,7 @@ type Props = Readonly<{
   onChanged?: () => void | Promise<void>;
   compact?: boolean;
   directParticipation?: boolean;
+  showReadOnlyOptions?: boolean;
   loadAllOnMount?: boolean;
 }>;
 
@@ -107,6 +108,7 @@ export function PromotionsTable({
   onChanged,
   compact = false,
   directParticipation = false,
+  showReadOnlyOptions = false,
   loadAllOnMount = false,
 }: Props) {
   const [deal, setDeal] =
@@ -207,6 +209,7 @@ export function PromotionsTable({
   const rows = displayRows(
     page.publications,
     optionsByItem,
+    showReadOnlyOptions,
   );
 
   const columns: TableColumnsType<DisplayRow> = [
@@ -460,6 +463,7 @@ function displayRows(
     ReturnType<
       typeof usePromotionGlobalStore.getState
     >["optionsByItem"],
+  showReadOnlyOptions: boolean,
 ): DisplayRow[] {
   return publications.flatMap(
     (publication) => {
@@ -499,24 +503,12 @@ function displayRows(
       const options = [
         ...entry.options,
       ]
-        .filter(hasVisibleAction)
+        .filter((option) => showReadOnlyOptions || hasVisibleAction(option))
         .sort(
           (left, right) =>
             statusOrder(left.status) -
             statusOrder(right.status),
         );
-
-      /*
-       * Mercado Libre no muestra propuestas
-       * que el vendedor no puede ejecutar.
-       *
-       * Si después del filtro esta publicación
-       * no tiene ninguna promoción accionable,
-       * no agregamos filas vacías.
-       */
-      if (options.length === 0) {
-        return [];
-      }
 
       return options.map(
         (option, index) => ({
@@ -637,7 +629,7 @@ function SelectionCell({
 }>) {
   const option = row.option;
 
-  if (!option) return null;
+  if (!option || !hasVisibleAction(option)) return null;
 
   if (canEditPromotionPrice(option) && option.status !== "candidate") {
     const selection = promotionSelection(row.publication, option);
@@ -703,6 +695,10 @@ function TaskAction({
   onLegacy: () => void;
   onParticipate?: (option: PromotionOption) => void;
 }>) {
+  if (!hasVisibleAction(option)) {
+    return <span>Solo lectura</span>;
+  }
+
   const canDeactivate =
     isRemovablePromotionOption(option);
 
