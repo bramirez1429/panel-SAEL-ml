@@ -140,7 +140,7 @@ export function PromotionBulkApplicationModal({ selections, onClose, onCompleted
     setCampaignPriceApplied((current) => ({ ...current, [campaignKey]: false }));
   }
 
-  async function start(): Promise<void> {
+  async function confirmSelections(): Promise<void> {
     if (activeRef.current || !canConfirm) return;
 
     activeRef.current = true;
@@ -222,7 +222,7 @@ export function PromotionBulkApplicationModal({ selections, onClose, onCompleted
           ? null
           : (
             canConfirm
-              ? <Button type="primary" onClick={() => void start()}>Confirmar {pendingSelections.length} promociones</Button>
+              ? <Button type="primary" onClick={() => void confirmSelections()}>Confirmar {pendingSelections.length} promociones</Button>
               : <span>{missingPeriod ? "Completá las fechas del descuento individual" : conflictingItems.length ? "Elegí una sola campaña por publicación" : "No hay cambios pendientes para guardar"}</span>
           )}
     >
